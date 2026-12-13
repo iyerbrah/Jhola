@@ -14,7 +14,7 @@ import { catalog, catalogIndex, type CatalogIndex } from "../catalog";
 import { solveSession } from "../chat/loop";
 import { parseSession } from "../chat/session";
 import { clientIp, json } from "../http";
-import { createMemoryLimiter, createUpstashLimiter, redisFromEnv, type Limiter } from "../ratelimit";
+import { limiterFor, redisFromEnv, type Limiter } from "../ratelimit";
 import { defaultRequestLog, maskPublic, type RequestLog } from "./requestLog";
 import type { Product } from "../schema";
 import { visitorId } from "../visitor";
@@ -45,7 +45,7 @@ function defaultOrderDeps(): OrderDeps {
   const config = { perHour: 60, perDay: 5000 };
   const limitsOn = process.env.NODE_ENV === "production" || process.env.RATE_LIMIT_IN_DEV === "1";
   defaults = {
-    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : redis ? createUpstashLimiter(redis, config, "acb:order:rl") : createMemoryLimiter(config),
+    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : limiterFor(redis, config, "acb:order:rl"),
     requestLog: defaultRequestLog(),
     products: catalog,
     index: catalogIndex,

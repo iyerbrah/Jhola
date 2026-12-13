@@ -62,3 +62,38 @@ export function createMemoryLimiter(config: LimitConfig, now: () => number = Dat
     },
   };
 }
+
+/**
+ * Shared limits with a local stand-in. If Upstash errors or takes longer than `timeoutMs`, the request is
+ * checked against the same limits kept in memory, so an outage never lets traffic through unchecked.
+ * Only if that fails too does `check` throw, and callers refuse the request.
+ */
+export function createFailoverLimiter(primary: Limiter, fallback: Limiter, opts: { timeoutMs?: number; onFallback?: (err: unknown) => void } = {}): Limiter {
+  const timeoutMs = opts.timeoutMs ?? 500;
+  return {
+    async check(ip) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          primary.check(ip),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`rate limiter took over ${timeoutMs} ms`)), timeoutMs);
+          }),
+        ]);
+      } catch (err) {
+        opts.onFallback?.(err);
+        return fallback.check(ip);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
+
+/** The limiter for one kind of request: Upstash with a memory stand-in when Redis is configured, else memory. */
+export function limiterFor(redis: Redis | null, config: LimitConfig, prefix: string): Limiter {
+  if (!redis) return createMemoryLimiter(config);
+  return createFailoverLimiter(createUpstashLimiter(redis, config, prefix), createMemoryLimiter(config), {
+    onFallback: (err) => console.error(`[ratelimit] ${prefix}: Upstash unavailable, using in-memory limits:`, err instanceof Error ? err.message : err),
+  });
+}

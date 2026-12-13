@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { clientIp, json } from "../http";
-import { createMemoryLimiter, createUpstashLimiter, redisFromEnv, type Limiter } from "../ratelimit";
+import { limiterFor, redisFromEnv, type Limiter } from "../ratelimit";
 import { defaultRequestLog, type RequestLog } from "./requestLog";
 import { visitorId } from "../visitor";
 
@@ -31,7 +31,7 @@ function defaultFeedbackDeps(): FeedbackDeps {
   const config = { perHour: 60, perDay: 2000 };
   const limitsOn = process.env.NODE_ENV === "production" || process.env.RATE_LIMIT_IN_DEV === "1";
   defaults = {
-    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : redis ? createUpstashLimiter(redis, config, "acb:fb:rl") : createMemoryLimiter(config),
+    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : limiterFor(redis, config, "acb:fb:rl"),
     requestLog: defaultRequestLog(),
   };
   return defaults;

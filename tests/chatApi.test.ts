@@ -1,3 +1,4 @@
+import { createSpendGuard } from "@/lib/spend";
 import { describe, expect, it } from "vitest";
 import { handleChat, handleShare, handleSolve, type ChatApiDeps, type ChatStreamEvent, type TurnCache } from "@/lib/chat/api";
 import { runChatTurn, type ChatTurnResult } from "@/lib/chat/loop";
@@ -78,6 +79,25 @@ describe("POST /api/chat", () => {
     const res = await handleChat(post("/api/chat", { message: "pasta" }), d);
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("60");
+  });
+
+  it("refuses a chat turn once today's model budget is spent, and settles a turn to its real cost", async () => {
+    const spend = createSpendGuard({ capUsd: 0.06, redis: null });
+    const { d } = deps([buildStep()], { spend });
+    const res = await handleChat(post("/api/chat", { message: "pasta" }), d);
+    await res.text();
+    expect(res.status).toBe(200);
+    expect(await spend.today()).toBeLessThan(0.05); // settled from the reserve to the scripted turn's cost
+    const { d: d2 } = deps([buildStep()], { spend: createSpendGuard({ capUsd: 0.01, redis: null }) });
+    const refused = await handleChat(post("/api/chat", { message: "pasta" }), d2);
+    expect(refused.status).toBe(503);
+    expect((await refused.json()).error).toMatch(/today's budget/);
+  });
+
+  it("refuses the turn when the limits can't be checked at all (fails closed)", async () => {
+    const { d } = deps([buildStep()], { limiter: { check: async () => Promise.reject(new Error("redis down")) } });
+    const res = await handleChat(post("/api/chat", { message: "pasta" }), d);
+    expect(res.status).toBe(503);
   });
 });
 

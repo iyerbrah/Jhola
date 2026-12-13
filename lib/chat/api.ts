@@ -15,9 +15,11 @@ import type { Redis } from "@upstash/redis";
 import { catalog, catalogIndex, type CatalogIndex } from "../catalog";
 import { clientIp, json } from "../http";
 import { modelName } from "../llm";
-import { createMemoryLimiter, createUpstashLimiter, redisFromEnv, type LimitConfig, type Limiter } from "../ratelimit";
+import { limiterFor, redisFromEnv, type LimitConfig, type Limiter } from "../ratelimit";
 import { defaultRequestLog, errorRecord, logInBackground, maskPii, type RequestLog } from "../log/requestLog";
 import { visitorId } from "../visitor";
+import { createSpendGuard, TURN_RESERVE_USD, type SpendGuard, type SpendRedis } from "../spend";
+import { budgetEdit } from "./budget";
 import { createMemorySearch } from "../search";
 import { diffCarts } from "../cart/diff";
 import { endNote } from "../cart/notes";
@@ -86,6 +88,8 @@ export type ChatApiDeps = {
   shares: ShareStore;
   products: Product[];
   index: CatalogIndex;
+  /** The daily cap on model spending; optional so tests without one run unlimited. */
+  spend?: SpendGuard;
   run: (input: ChatTurnInput, opts: { onEvent: (e: ChatEvent) => void; signal: AbortSignal; traceId: string }) => Promise<ChatTurnResult>;
 };
 
@@ -97,7 +101,7 @@ function defaultDeps(): ChatApiDeps {
   if (defaults) return defaults;
   const redis = redisFromEnv();
   const limitsOn = process.env.NODE_ENV === "production" || process.env.RATE_LIMIT_IN_DEV === "1";
-  const limiter = (config: LimitConfig, prefix: string): Limiter => (!limitsOn ? noLimit : redis ? createUpstashLimiter(redis, config, prefix) : createMemoryLimiter(config));
+  const limiter = (config: LimitConfig, prefix: string): Limiter => (!limitsOn ? noLimit : limiterFor(redis, config, prefix));
   const search = createMemorySearch(catalog);
   const kinds = new Set(catalog.filter((p) => p.in_stock).map((p) => p.sub_category));
   defaults = {
@@ -106,6 +110,11 @@ function defaultDeps(): ChatApiDeps {
     requestLog: defaultRequestLog(),
     cache: redis ? createRedisTurnCache(redis, modelName()) : noTurnCache,
     shares: defaultShareStore(),
+    spend: createSpendGuard({
+      capUsd: num(process.env.DAILY_SPEND_CAP_USD, 3),
+      redis: redis as unknown as SpendRedis | null,
+      onFallback: (err) => console.error("[spend] Redis unavailable, counting in memory:", err instanceof Error ? err.message : err),
+    }),
     products: catalog,
     index: catalogIndex,
     run: (input, { onEvent, signal, traceId }) =>
@@ -143,8 +152,9 @@ async function limited(limiter: Limiter, req: Request, what: string): Promise<Re
       return json({ error, retry_after: limit.retryAfter }, 429, { "Retry-After": String(limit.retryAfter) });
     }
   } catch (err) {
-    // If the limiter is down, let the request through.
+    // Fails closed: with no way to check the limits, the request is refused rather than let through.
     console.error("[chat] rate limiter failed:", err instanceof Error ? err.message : err);
+    return json({ error: "Jhola can't take requests for a moment. Please try again shortly.", retry_after: 30 }, 503, { "Retry-After": "30" });
   }
   return null;
 }
@@ -168,6 +178,15 @@ export async function handleChat(req: Request, deps: ChatApiDeps = defaultDeps()
   if (blocked) return blocked;
 
   const input: ChatTurnInput = { session: s.session, message, history };
+  // The day's model budget: a turn that may call the model reserves its worst case first. A budget-only
+  // edit ("keep it under ₹300") is done in code and needs none.
+  const needsModel = !(s.session.needs.length > 0 && budgetEdit(message));
+  const reservation = needsModel && deps.spend ? await deps.spend.reserve(TURN_RESERVE_USD) : null;
+  if (needsModel && deps.spend && !reservation) {
+    console.error("[chat] daily spend cap reached, or spending can't be checked: turn refused");
+    return json({ error: "Jhola has used today's budget for AI replies. You can still change your cart by tapping, and chat again tomorrow.", retry_after: 3600 }, 503, { "Retry-After": "3600" });
+  }
+  let spentUsd = 0;
   const id = randomUUID();
   const session_id = parsed.data.session_id ?? id;
   const visitor = visitorId(clientIp(req));
@@ -199,7 +218,9 @@ export async function handleChat(req: Request, deps: ChatApiDeps = defaultDeps()
           send({ type: "cart", cart: r.cart, checks: r.checks });
           r = { ...r, meta: { ...r.meta, latency_ms: Date.now() - started, cost_usd: 0, cost_inr: 0, model_calls: 0, tool_calls: 0, steps: [], input_tokens: 0, cached_tokens: 0, output_tokens: 0 } };
         } else {
+          spentUsd = TURN_RESERVE_USD; // if the turn fails, assume the worst
           r = await deps.run(input, { onEvent: send, signal: req.signal, traceId: id });
+          spentUsd = r.meta.cost_usd ?? TURN_RESERVE_USD;
           if (fresh && r.status === "done" && r.question == null) await deps.cache.set(cacheKey, r).catch(() => {});
         }
         const { latency_ms, model_calls, tool_calls, cost_usd, cost_inr, steps, finished_by } = r.meta;
@@ -222,6 +243,7 @@ export async function handleChat(req: Request, deps: ChatApiDeps = defaultDeps()
         logInBackground(deps.requestLog, errorRecord({ id, kind: "agent", visitor, query: message, error_kind: "unexpected", latency_ms: Date.now() - started, parent_id: parsed.data.parent_id ?? null }));
         send({ type: "error", error: "Something went wrong, so your cart wasn't changed. Please try again." });
       } finally {
+        if (reservation) await deps.spend!.settle(reservation, spentUsd);
         try {
           controller.close();
         } catch {}
