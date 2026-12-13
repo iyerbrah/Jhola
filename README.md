@@ -163,7 +163,7 @@ Two deeper suites run on request: `--suite=core` (the [hand-written scenarios](e
 - The newest full run is committed as [evals/chat/results/latest-final.json](evals/chat/results/latest-final.json); other runs stay local.
 - Each full run adds a point to [evals/chat/history.json](evals/chat/history.json). **[/results](https://jhola.ramiyer.tech/results)** charts them, shows the newest run with every failed transcript, and puts live accuracy from real runs next to it.
 
-**The PR check is opt-in,** since each run costs money: add the `run-evals` label. It plays the 37 `ci` chats of the final suite (about $0.50) and fails on a rule break. Once a baseline is saved (`npm run eval:chat -- --ci --update-baseline`, which writes `evals/chat/baseline.json`), it also fails on:
+**The PR check is opt-in,** since each run costs money: add the `run-evals` label. It plays the 40 `ci` chats of the final suite (about $0.50) and fails on a rule break. Once a baseline is saved (`npm run eval:chat -- --ci --update-baseline`, which writes `evals/chat/baseline.json`), it also fails on:
 - fewer passes than the baseline, less one;
 - more collateral changes than the baseline;
 - cost per turn up by more than half.
@@ -280,7 +280,7 @@ npm run typecheck                 # TypeScript (CI also runs lint, tests, the ca
 npm run bench:solve               # the solver on 3,000 random sessions, no model calls
 npm run try:chat -- "pasta night for 4, vegetarian" "make it 6 people"   # a chat against the real model (about ₹0.5 a message)
 npm run eval:chat                 # the final suite: 123 chats (about $1.60, capped at $1.80)
-npm run eval:chat -- --ci         # the PR check: its 37 ci chats (about $0.50)
+npm run eval:chat -- --ci         # the PR check: its 40 ci chats (about $0.50)
 npm run catalog:build             # check data/grocery.csv and rebuild data/catalog.json from it
 npm run catalog:coverage          # check the catalogue covers 339 everyday grocery requests
 npm run check:contrast            # check every UI colour pair against WCAG AA
