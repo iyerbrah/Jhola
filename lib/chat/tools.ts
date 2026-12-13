@@ -18,6 +18,7 @@ import { planAmountMismatches, planCoverage, review } from "../cart/review";
 import { fenceCatalogText, safeProductText } from "../cart/safety";
 import { blockedBy, picksOf, solve } from "../cart/solve";
 import { avoidOf, NeedSchema, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
+import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
 
 /** Words a sentence uses to say it changed the cart. */
@@ -386,12 +387,15 @@ const DIET_TALK = /\b(veg|vegetarian|vegan|jain|non[- ]?veg|meat|chicken|mutton|
 type Refusal = { error: string; notable: boolean };
 const isRefusal = (x: unknown): x is Refusal => typeof x === "object" && x !== null && "error" in x;
 
-function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: string): Brief | Refusal {
+function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: string, newCart: boolean): Brief | Refusal {
   const next: Brief = { ...b, rules: [...b.rules] };
   if (a.summary) next.summary = a.summary;
   if (a.shopping_list) next.plan = a.shopping_list.slice(0, 16);
   if (a.people != null) next.people = a.people;
   if (a.budget_inr != null) next.budget_inr = a.budget_inr === 0 ? null : a.budget_inr;
+  // A budget the shopper wrote ("under ₹300") is the budget, whatever the model sent.
+  const said = statedBudget(message, newCart);
+  if (said != null) next.budget_inr = said;
   if (a.quality) next.quality = a.quality;
   if (a.assumptions) next.assumptions = a.assumptions;
   if (a.diet) {
@@ -525,7 +529,7 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
       let notable = false;
       const peopleBefore = state.session.brief.people;
       // The brief first, so the shopper sees what was understood before the cart.
-      const brief = briefChanges(state.session.brief, a, state.message);
+      const brief = briefChanges(state.session.brief, a, state.message, (state.start?.needIds?.length ?? state.session.needs.length) === 0);
       if (isRefusal(brief)) {
         notes.push(`brief not changed: ${brief.error}`);
         notable ||= brief.notable;

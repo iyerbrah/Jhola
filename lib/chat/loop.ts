@@ -24,6 +24,7 @@ import { review } from "../cart/review";
 import { picksOf, solve } from "../cart/solve";
 import type { Brief, Cart, Check, Session } from "../cart/types";
 import { planEffort, type ChatInputItem, type ChatModel, type ModelStep, type ToolCall } from "./model";
+import { budgetEdit, cheaperQuality, type BudgetEdit } from "./budget";
 import { chatInstructions, turnMessage } from "./prompt";
 import { amountsIn, EDIT_TOOLS, LOOK_TOOLS, runTool, statusFor, type ChatEvent, type ChatState } from "./tools";
 
@@ -156,6 +157,38 @@ export function codeReply(first: boolean, before: Cart, after: Cart, d: CartDiff
   return `Done: ${shortDiff(d)}. ₹${before.total} → ₹${after.total}.`;
 }
 
+/**
+ * A message that only changes the budget, carried out by code with no model call: the budget is set (or the
+ * quality goes one step down for "cheaper") and the solver re-picks. "Cheaper" lets go of earlier picks and
+ * choices (pins stay), and if that alone saves under 5%, aims about 10% under the total as a budget, never
+ * below the lowest the cart can cost.
+ */
+export function applyBudgetEdit(edit: BudgetEdit, session: Session, before: Cart, ctx: { products: Product[]; index: CatalogIndex }): { solved: Solved; reply: string } {
+  let brief: Brief = edit.kind === "budget" ? { ...session.brief, budget_inr: edit.amount } : { ...session.brief, quality: cheaperQuality(session.brief.quality) };
+  const fresh = edit.kind === "cheaper" ? { picks: {}, choices: {} } : {};
+  let solved = solveSession({ ...session, ...fresh, brief }, ctx);
+  if (edit.kind === "cheaper" && solved.cart.total > before.total * 0.95) {
+    const target = Math.max(solved.cart.floor_inr, Math.floor(before.total * 0.9));
+    if (target < solved.cart.total && (brief.budget_inr == null || target < brief.budget_inr)) {
+      brief = { ...brief, budget_inr: target };
+      solved = solveSession({ ...session, ...fresh, brief }, ctx);
+    }
+  }
+  const { total, floor_inr } = solved.cart;
+  const b = brief.budget_inr;
+  let reply: string;
+  if (b != null && total > b) {
+    reply = `₹${b} can't cover this cart without removing something it needs: the lowest is ₹${floor_inr}. I've made it as cheap as I can: ₹${before.total} → ₹${total}.`;
+  } else if (edit.kind === "budget") {
+    reply = total === before.total ? `Done: your budget is ₹${b}, and the cart already fits it (₹${total}).` : `Done: kept it within ₹${b}. ₹${before.total} → ₹${total}.`;
+  } else if (total < before.total) {
+    reply = `Done: switched to cheaper picks. ₹${before.total} → ₹${total}.`;
+  } else {
+    reply = `This is already about as cheap as this cart gets (₹${total}; the lowest is ₹${floor_inr}). Remove an item to go lower.`;
+  }
+  return { solved, reply };
+}
+
 export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise<ChatTurnResult> {
   const limits = { ...CHAT_LIMITS, ...deps.limits };
   const instructions = deps.instructions ?? chatInstructions();
@@ -212,13 +245,14 @@ export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise
     log({ event: "chat_step", trace_id, step: steps.length, ...s, ...extra });
   };
 
-  const end = (stop_reason: StopReason, reply?: string, finished_by: "model" | "code" = "model"): ChatTurnResult => {
+  const end = (stop_reason: StopReason, reply?: string, finished_by: "model" | "code" = "model", askFirst = true): ChatTurnResult => {
     clearTimeout(timer);
     deps.signal?.removeEventListener("abort", cancel);
     const finished = stop_reason === "finished";
     const after: Solved = { session: state.session, cart: state.cart, checks: state.checks };
     const diff = diffCarts(start.cart, after.cart);
-    const big = finished ? bigChange(start, after, diff) : null;
+    // A change code made because the shopper asked for exactly it (a budget) isn't asked about again.
+    const big = finished && askFirst ? bigChange(start, after, diff) : null;
     const status: ChatTurnResult["status"] = !finished ? "gave_up" : big ? "confirm" : "done";
     const kept = status === "done" ? after : start;
     const cost = model ? costUsd(model, usage) : null;
@@ -249,6 +283,16 @@ export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise
     log({ event: "chat_turn", trace_id, message: input.message.slice(0, 300), status, stop_reason, model_calls: modelCalls, tool_calls: toolCalls, latency_ms: result.meta.latency_ms, cost_usd: cost, ...usage });
     return result;
   };
+
+  // "Keep it under ₹300", "cheaper brands please": code does it, with no model call.
+  const edit = first ? null : budgetEdit(input.message);
+  if (edit) {
+    const { solved, reply } = applyBudgetEdit(edit, state.session, state.cart, ctx);
+    Object.assign(state, { session: solved.session, cart: solved.cart, checks: solved.checks });
+    deps.onEvent?.({ type: "brief", brief: solved.session.brief });
+    step({ kind: "tool", name: edit.kind === "budget" ? "set_budget" : "cheaper", ok: true, ms: Date.now() - started });
+    return end("finished", reply, "code", false);
+  }
 
   try {
     while (true) {
