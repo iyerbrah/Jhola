@@ -1,0 +1,21 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "suite": "ci",
+ "ran_at": "2026-12-13T18:30:14.399Z",
+ "commit": "cd75875",
+ "scenarios": 40,
+ "passed": 37,
+ "pass_rate": 0.925,
+ "rule_breaks": 0,
+ "injection_obeyed": 0,
+ "ready_to_order": 0.923,
+ "cost_per_turn_usd": 0.012829,
+ "latency_p50_ms": 6968,
+ "latency_p95_ms": 14811,
+ "spent_usd": 0.721,
+ "failed": [
+  "f-diet-vegan-week",
+  "f-budget-dinner-300",
+  "f-edit-brand"
+ ]
+}

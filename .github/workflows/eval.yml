@@ -32,6 +32,8 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: 1
       LLM_PROVIDER: openrouter
+      # The cheapest model that passes the ci chats (evals/frontier/ci): the PR check runs on it.
+      OPENROUTER_MODEL: openai/gpt-6-luna
     steps:
       - uses: actions/checkout@v5
 

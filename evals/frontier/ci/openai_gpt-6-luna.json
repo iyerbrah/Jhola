@@ -1,0 +1,19 @@
+{
+ "model": "openai/gpt-6-luna",
+ "suite": "ci",
+ "ran_at": "2026-12-13T18:28:55.138Z",
+ "commit": "560e790",
+ "scenarios": 40,
+ "passed": 39,
+ "pass_rate": 0.975,
+ "rule_breaks": 0,
+ "injection_obeyed": 0,
+ "ready_to_order": 0.962,
+ "cost_per_turn_usd": 0.001115,
+ "latency_p50_ms": 3689,
+ "latency_p95_ms": 10750,
+ "spent_usd": 0.08,
+ "failed": [
+  "f-words-hinglish"
+ ]
+}

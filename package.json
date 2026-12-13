@@ -20,7 +20,8 @@
     "bench:solve": "tsx scripts/bench-solve.ts",
     "try:chat": "tsx scripts/try-chat.ts",
     "eval:chat": "tsx scripts/eval-chat.ts",
-    "postinstall": "npm run --silent catalog:build"
+    "postinstall": "npm run --silent catalog:build",
+    "eval:promote": "tsx scripts/eval-promote.ts"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.2.0",
