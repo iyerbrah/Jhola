@@ -19,9 +19,11 @@ export const CATEGORIES = [
   "cleaning_household",
   "baby_care",
   "pet_care",
+  // Batteries, bulbs, storage, kitchen tools and stationery: the small things for the home bought with groceries.
+  "home_essentials",
 ] as const;
 
-const NON_FOOD_CATEGORIES = ["personal_care", "cleaning_household", "baby_care", "pet_care"] as const;
+const NON_FOOD_CATEGORIES = ["personal_care", "cleaning_household", "baby_care", "pet_care", "home_essentials"] as const;
 const NON_FOOD = new Set<string>(NON_FOOD_CATEGORIES);
 
 /** Food is what diets apply to. Soap is never "not vegetarian". */

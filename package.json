@@ -14,6 +14,7 @@
     "pretest": "npm run --silent catalog:build",
     "test": "vitest run",
     "catalog:build": "tsx scripts/build-catalog.ts",
+    "catalog:import": "tsx scripts/import-bigbasket.ts",
     "catalog:coverage": "tsx scripts/catalog-coverage.ts",
     "check:contrast": "tsx scripts/check-contrast.ts",
     "bench:solve": "tsx scripts/bench-solve.ts",

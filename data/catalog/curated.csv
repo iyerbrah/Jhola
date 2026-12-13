@@ -1,0 +1,189 @@
+kind,brand,name,pack_size,unit,price
+hing,LG,Bandhani Hing,50,g,125
+hing,LG,Bandhani Hing,100,g,235
+hing,Everest,Compounded Hing Powder,50,g,98
+hing,MDH,Compounded Hing,25,g,82
+hing,Catch,Hing Powder,50,g,105
+bay_leaf,Catch,Bay Leaf - Whole,25,g,45
+bay_leaf,Tata Sampann,Tej Patta,50,g,55
+bay_leaf,24 Mantra Organic,Bay Leaves,50,g,60
+bay_leaf,Organic Tattva,Bay Leaves,50,g,65
+cloves,Catch,Cloves - Whole,50,g,115
+cloves,Catch,Cloves - Whole,100,g,215
+cloves,Tata Sampann,Cloves,50,g,120
+cloves,24 Mantra Organic,Cloves,50,g,140
+cloves,Organic Tattva,Cloves,50,g,135
+cinnamon,Catch,Cinnamon Sticks,50,g,70
+cinnamon,Tata Sampann,Cinnamon,50,g,75
+cinnamon,24 Mantra Organic,Cinnamon,50,g,85
+cinnamon,Organic Tattva,Cinnamon Sticks,50,g,90
+ajwain,Tata Sampann,Ajwain,100,g,60
+ajwain,Catch,Ajwain Seeds,100,g,62
+ajwain,24 Mantra Organic,Ajwain,100,g,75
+ajwain,Organic Tattva,Ajwain Seeds,100,g,78
+star_anise,Catch,Star Anise,25,g,65
+star_anise,Tata Sampann,Star Anise,25,g,70
+star_anise,Organic Tattva,Star Anise,50,g,140
+fenugreek_seeds,Tata Sampann,Methi Seeds,100,g,40
+fenugreek_seeds,24 Mantra Organic,Methi Seeds,100,g,48
+fenugreek_seeds,Organic Tattva,Fenugreek Seeds,100,g,52
+kalonji,Tata Sampann,Kalonji,100,g,55
+kalonji,Organic Tattva,Kalonji Seeds,100,g,70
+kalonji,24 Mantra Organic,Kalonji,100,g,65
+amchur,Everest,Amchur Powder,100,g,70
+amchur,MDH,Amchoor Powder,100,g,78
+amchur,Catch,Amchur Powder,100,g,75
+dry_red_chilli,24 Mantra Organic,Red Chilli Whole,100,g,60
+dry_red_chilli,Organic Tattva,Kashmiri Red Chilli Whole,100,g,95
+dry_red_chilli,Tata Sampann,Byadgi Red Chilli Whole,100,g,70
+dry_ginger,24 Mantra Organic,Dry Ginger Powder,100,g,80
+dry_ginger,Organic Tattva,Dry Ginger Powder,100,g,85
+poppy_seeds,Pro Nature,Organic Poppy Seeds,50,g,95
+poppy_seeds,Organic Tattva,Poppy Seeds,50,g,110
+poppy_seeds,24 Mantra Organic,Poppy Seeds,50,g,105
+sesame_seeds,Organic Tattva,Sesame Seeds - White,100,g,55
+sesame_seeds,24 Mantra Organic,Sesame Seeds,100,g,55
+sesame_seeds,Tata Sampann,White Til,100,g,48
+soy_sauce,Ching's Secret,Dark Soy Sauce,200,g,75
+soy_sauce,Ching's Secret,Dark Soy Sauce,750,g,160
+soy_sauce,Kikkoman,Naturally Brewed Soy Sauce,150,ml,199
+soy_sauce,Smith & Jones,Dark Soy Sauce,200,g,65
+soy_sauce,Lee Kum Kee,Premium Light Soy Sauce,150,ml,250
+olives_jalapenos,Figaro,Pitted Black Olives,200,g,199
+olives_jalapenos,Del Monte,Sliced Black Olives,450,g,260
+olives_jalapenos,Del Monte,Jalapenos - Sliced,450,g,230
+olives_jalapenos,Fragata,Pitted Green Olives,200,g,245
+tomato_puree,Kissan,Tomato Puree,200,g,30
+tomato_puree,Dabur Hommade,Tomato Puree,200,g,35
+tomato_puree,Del Monte,Tomato Puree,200,g,38
+baking_essence,Bush,Vanilla Essence,20,ml,45
+baking_essence,Weikfield,Vanilla Essence,20,ml,40
+baking_essence,Bush,Rose Essence,20,ml,45
+cocoa_powder,Hershey's,Cocoa Powder,225,g,299
+cocoa_powder,Cadbury,Cocoa Powder,150,g,199
+cocoa_powder,Weikfield,Cocoa Powder,50,g,65
+custard_powder,Brown & Polson,Custard Powder - Vanilla,100,g,45
+custard_powder,Brown & Polson,Custard Powder - Vanilla,500,g,190
+custard_powder,Weikfield,Custard Powder - Vanilla,100,g,45
+dessert_mix,Gits,Gulab Jamun Mix,200,g,130
+dessert_mix,MTR,Gulab Jamun Mix,175,g,110
+dessert_mix,Gits,Rasmalai Mix,200,g,160
+cornflour,Weikfield,Corn Flour,100,g,25
+cornflour,Weikfield,Corn Flour,500,g,70
+cornflour,Brown & Polson,Corn Flour,100,g,30
+radish,Local Farm,Radish - White,250,g,10
+radish,Local Farm,Radish - Red,250,g,25
+colocasia,Local Farm,Arbi,500,g,35
+sweet_potato,Local Farm,Sweet Potato,500,g,30
+sweet_potato,Local Farm,Sweet Potato,1000,g,58
+sweet_potato,Local Farm,Sweet Potato - Organic,500,g,55
+drumstick,Local Farm,Drumstick,500,g,38
+pumpkin,Local Farm,Yellow Pumpkin - Cut,500,g,25
+pumpkin,Local Farm,Red Pumpkin,1000,g,45
+lettuce,Local Farm,Lettuce - Iceberg,1,pcs,45
+lettuce,Local Farm,Lettuce - Romaine,200,g,60
+lettuce,Local Farm,Lettuce - Lollo Rosso,150,g,70
+sprouts,Local Farm,Moong Sprouts,200,g,30
+sprouts,Local Farm,Mixed Sprouts,200,g,40
+sprouts,Local Farm,Moong Sprouts - Organic,200,g,55
+baby_corn,Local Farm,Baby Corn - Peeled,200,g,35
+baby_corn,Local Farm,Baby Corn - Peeled,400,g,65
+baby_corn,Local Farm,Baby Corn - Organic,200,g,55
+zucchini,Local Farm,Zucchini - Green,250,g,40
+zucchini,Local Farm,Zucchini - Green,500,g,70
+zucchini,Local Farm,Zucchini - Yellow,500,g,80
+raw_banana,Local Farm,Raw Banana,500,g,30
+raw_banana,Local Farm,Raw Banana,1000,g,55
+raw_banana,Local Farm,Raw Banana,3,pcs,40
+raw_mango,Local Farm,Raw Mango,500,g,50
+raw_mango,Local Farm,Raw Mango,1000,g,95
+raw_mango,Local Farm,Raw Mango - Organic,500,g,80
+strawberry,Local Farm,Strawberry,200,g,99
+strawberry,Local Farm,Strawberry,400,g,180
+strawberry,Local Farm,Strawberry - Mahabaleshwar,250,g,120
+avocado,Local Farm,Avocado - Imported,1,pcs,120
+avocado,Local Farm,Avocado - Imported,2,pcs,220
+avocado,Local Farm,Avocado - Indian,500,g,250
+chikoo,Local Farm,Chikoo,500,g,60
+chikoo,Local Farm,Chikoo,1000,g,110
+chikoo,Local Farm,Chikoo - Organic,500,g,95
+litchi,Local Farm,Litchi,500,g,120
+litchi,Local Farm,Litchi,1000,g,220
+litchi,Local Farm,Litchi - Shahi,500,g,150
+muskmelon,Local Farm,Muskmelon,1,pcs,70
+muskmelon,Local Farm,Muskmelon,2,pcs,130
+muskmelon,Local Farm,Muskmelon - Cut,500,g,60
+quinoa,True Elements,White Quinoa,500,g,230
+quinoa,Organic Tattva,Organic Quinoa,500,g,290
+quinoa,24 Mantra Organic,Quinoa,500,g,275
+lobia,24 Mantra Organic,Lobia,500,g,110
+lobia,Organic Tattva,Black Eyed Beans,500,g,120
+lobia,Tata Sampann,Lobia,500,g,95
+herbal_tea,Organic India,Tulsi Original Tea Bags,25,pcs,160
+herbal_tea,Organic India,Tulsi Sweet Rose Tea Bags,25,pcs,175
+herbal_tea,Twinings,Pure Chamomile Tea Bags,25,pcs,350
+soda_water,Kinley,Club Soda,750,ml,20
+soda_water,Schweppes,Soda Water,300,ml,25
+soda_water,Bisleri,Club Soda,750,ml,20
+soda_water,Schweppes,Indian Tonic Water,300,ml,45
+cold_coffee,Amul,Kool Cafe,200,ml,30
+cold_coffee,Nescafe,Intense Cafe Cold Coffee,180,ml,40
+cold_coffee,Amul,Kool Cafe - Strong,180,ml,35
+instant_soup,Knorr,Classic Tomato Soup,53,g,65
+instant_soup,Knorr,Sweet Corn Veg Soup,42,g,60
+instant_soup,Knorr,Hot & Sour Veg Soup,43,g,60
+instant_soup,Ching's Secret,Hot & Sour Veg Soup,55,g,55
+instant_soup,Ching's Secret,Manchow Veg Soup,55,g,55
+momos,Prasuma,Veg Momos,240,g,180
+momos,Wow! Momo,Veg Momos,400,g,249
+momos,Prasuma,Chicken Momos,240,g,210
+khakhra,Induben Khakhrawala,Methi Khakhra,200,g,85
+khakhra,Induben Khakhrawala,Jeera Khakhra,200,g,85
+khakhra,Tasties,Whole Wheat Khakhra - Masala,180,g,79
+chikki,Maganlal,Peanut Chikki,200,g,140
+chikki,Haldiram's,Peanut Chikki,160,g,90
+chikki,Maganlal,Til Chikki,200,g,150
+pizza_base,English Oven,Pizza Base - 2 pcs,200,g,65
+pizza_base,Modern,Pizza Base,200,g,55
+pizza_base,Harvest Gold,Pizza Base,200,g,60
+cold_cuts,Prasuma,Chicken Salami,200,g,199
+cold_cuts,Venky's,Chicken Sausages,250,g,185
+cold_cuts,Godrej Real Good,Chicken Salami,200,g,175
+insect_killer,Hit,Crawling Insect Killer - Red,200,ml,149
+insect_killer,Hit,Crawling Insect Killer - Red,400,ml,259
+insect_killer,Hit,Flying Insect Killer - Black,400,ml,239
+insect_killer,Mortein,Insta Fly & Mosquito Spray,425,ml,259
+insect_killer,Laxman Rekha,Insect Killer Chalk,1,pcs,25
+kitchen_towel,Origami,Kitchen Towel - 2 Rolls,2,pcs,110
+kitchen_towel,Premier,Kitchen Towel - 2 Rolls,2,pcs,99
+kitchen_towel,Paseo,Kitchen Towel - 2 Rolls,2,pcs,150
+wet_wipes,Dettol,Antiseptic Wet Wipes,40,pcs,99
+wet_wipes,Dettol,Antiseptic Wet Wipes,10,pcs,35
+wet_wipes,Savlon,Germ Protection Wipes,72,pcs,149
+comb_brush,Vega,Paddle Hair Brush,1,pcs,250
+comb_brush,Roots,Wide Tooth Comb,1,pcs,95
+comb_brush,Gubb,Grooming Comb,1,pcs,120
+nail_cutter,Vega,Nail Clipper - Large,1,pcs,99
+nail_cutter,Gubb,Nail Cutter,1,pcs,110
+nail_cutter,Vega,Nail Clipper - Small,1,pcs,75
+gas_lighter,Prestige,Gas Lighter,1,pcs,199
+gas_lighter,Pigeon,Gas Lighter,1,pcs,149
+gas_lighter,Prestige,Gas Lighter - Deluxe,1,pcs,249
+extension_board,Anchor,Extension Board - 4 Socket,1,pcs,399
+extension_board,Havells,Spike Guard - 4 Socket,1,pcs,599
+extension_board,Goldmedal,Extension Board - 3 Socket,1,pcs,349
+dustbin,Cello,Kleeno Dustbin,10000,ml,349
+dustbin,Nayasa,Swing Dustbin,7000,ml,249
+dustbin,Cello,Kleeno Pedal Bin,12000,ml,499
+first_aid,Hansaplast,Washproof Strips,20,pcs,60
+first_aid,Band-Aid,Washproof Bandages,20,pcs,65
+first_aid,Hansaplast,Crepe Bandage,1,pcs,160
+shoe_care,Kiwi,Shoe Polish - Black,40,g,65
+shoe_care,Cherry Blossom,Wax Polish - Black,40,g,60
+shoe_care,Cherry Blossom,Liquid Wax Polish - Black,75,ml,120
+tampons,o.b.,Pro Comfort Tampons - Normal,16,pcs,250
+tampons,Carmesi,Tampons - Regular,20,pcs,299
+pet_treats,Pedigree,Dentastix - Medium,72,g,99
+pet_treats,JerHigh,Chicken Jerky,70,g,180
+pet_treats,Choostix,Chicken Stix,450,g,399
+pet_treats,Whiskas,Temptations - Chicken,85,g,160

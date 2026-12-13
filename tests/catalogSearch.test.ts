@@ -147,7 +147,7 @@ const RETRIEVAL: [query: string, firstHitKinds: string[]][] = [
   ["doodh", ["milk"]],
   ["lassi", ["buttermilk_lassi"]],
   ["chole", ["kabuli_chana"]],
-  ["hing", ["spice_powder"]],
+  ["hing", ["hing"]],
   ["nimbu", ["lemon"]],
   ["pudina", ["mint"]],
   ["lauki", ["bottle_gourd"]],

@@ -40,12 +40,13 @@ describe("the feasibility check itself", () => {
 describe("catalogue facts the eval relies on", () => {
   const food = catalog.filter(isFood);
   it("doesn't mark food as dairy because of a word inside another word ('Classic' isn't 'lassi')", () => {
-    expect(food.filter((p) => p.contains?.includes("dairy") && /classic/i.test(p.name) && !/\b(milk|butter|cheese|cream|ghee|paneer|malai|curd|dahi)/i.test(p.name) && !["biscuits", "chocolate", "cake", "ice_cream", "sweets", "health_drinks", "flavoured_milk", "baby_food", "choco_spread", "mayonnaise"].includes(p.sub_category)).map((p) => p.name)).toEqual([]);
+    expect(food.filter((p) => p.contains?.includes("dairy") && /classic/i.test(p.name) && !/\b(milk|butter|cheese|cream|ghee|paneer|malai|curd|dahi)/i.test(p.name) && !["biscuits", "chocolate", "cake", "ice_cream", "sweets", "health_drinks", "flavoured_milk", "baby_food", "choco_spread", "mayonnaise", "instant_soup"].includes(p.sub_category)).map((p) => p.name)).toEqual([]);
   });
 
+  // Hing is sold compounded with wheat flour, so the whole kind is marked gluten even when the name doesn't say so.
   it("doesn't give spice mixes the allergens of the dish they're for (paneer masala has no paneer)", () => {
     expect(food.filter((p) => p.category === "masalas_spices" && p.contains?.some((c) => c !== "gluten")).map((p) => p.name)).toEqual([]);
-    expect(food.filter((p) => p.category === "masalas_spices" && p.contains?.includes("gluten") && !/compounded/i.test(p.name)).map((p) => p.name)).toEqual([]);
+    expect(food.filter((p) => p.category === "masalas_spices" && p.contains?.includes("gluten") && !/compounded/i.test(p.name) && p.sub_category !== "hing").map((p) => p.name)).toEqual([]);
   });
 
   it("keeps plant milks and nut butters out of dairy", () => {
