@@ -108,6 +108,9 @@ create table if not exists orders (
   name        text,
   rated_at    timestamptz
 );
+-- Added later: the run's budget when it was ordered, and whether it began from "my usual".
+alter table orders add column if not exists budget_inr integer;
+alter table orders add column if not exists reorder boolean not null default false;
 create index if not exists orders_created_idx on orders (created_at desc);
 create index if not exists orders_session_idx on orders (session_id);
 create index if not exists requests_session_idx on requests ((meta ->> 'session_id'));

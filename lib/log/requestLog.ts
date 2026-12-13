@@ -390,9 +390,9 @@ export function createPgRequestLog(sql: Sql): RequestLog {
     async placeOrder(o) {
       await ensureSchema(sql);
       await sql`
-        insert into orders (id, number, session_id, request_id, visitor, created_at, total, items, lines, failed, messages)
+        insert into orders (id, number, session_id, request_id, visitor, created_at, total, items, lines, failed, messages, budget_inr, reorder)
         values (${o.id}, ${o.number}, ${o.session_id}, ${o.request_id}, ${o.visitor}, ${o.created_at ?? new Date()}, ${o.total}, ${o.items},
-                ${sql.json(o.lines as never)}, ${sql.json(o.failed as never)}, ${o.messages})
+                ${sql.json(o.lines as never)}, ${sql.json(o.failed as never)}, ${o.messages}, ${o.budget_inr ?? null}, ${o.reorder ?? false})
         on conflict (id) do nothing`;
     },
     async rateOrder(r) {
