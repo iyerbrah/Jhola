@@ -7,7 +7,8 @@ import { QUALITIES, type Brief, type Cart, type Check, type Line, type Need } fr
 import report from "@/data/catalog/report.json";
 import { rupees } from "../format";
 import { button, chip, PANEL, PriceTag } from "../ui";
-import { LineRow } from "./LineRow";
+import { AISLE } from "./glyph";
+import { LineRow, Thumb } from "./LineRow";
 
 type Props = {
   brief: Brief;
@@ -41,11 +42,15 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
   const counted = cart.lines.filter((l) => l.counted);
   const pantry = cart.lines.filter((l) => !l.counted && l.role === "pantry");
   const suggestions = cart.lines.filter((l) => !l.counted && l.role !== "pantry");
-  const groups = [...new Set(counted.map((l) => l.group))];
   const placeholders = planning ? needs.filter((n) => n.ticked && !cart.lines.some((l) => l.need_id === n.id)) : [];
   const listing = plan && plan.length > 0 && !planning ? plan : null;
   const empty = !counted.length && !placeholders.length && !listing;
   const [confirmNew, setConfirmNew] = useState(false);
+
+  const aisles = [...new Set(counted.map((l) => l.product.category))];
+  const packs = counted.reduce((n, l) => n + l.packs, 0);
+  const missed = cart.missed ?? [];
+  const budget = cart.budget_inr ?? brief.budget_inr;
 
   return (
     <article aria-label="Your cart" className={bare ? "-mx-5 -mt-5 flex flex-col" : `${PANEL} flex flex-col`}>
@@ -59,63 +64,6 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
         </div>
       )}
 
-      {/* What you came for first: the total, the one next step, and what else you can do with the cart. */}
-      <section aria-label="Total and next step" className={`border-b-2 border-sign px-5 pb-4 ${bare ? "bg-wall pt-4" : "pt-5"}`}>
-        <div className="flex items-center justify-between gap-3">
-          <p className="leading-snug">
-            <span className="block font-semibold text-ink">
-              Total for {counted.length} {counted.length === 1 ? "item" : "items"}
-            </span>
-            <span className="block text-xs text-ink-soft">Approximate prices, {report.prices_as_of}</span>
-          </p>
-          {bare && <PriceTag amount={cart.total} label="Cart total" />}
-        </div>
-        <button type="button" onClick={onOrder} disabled={busy || !counted.length} className={button("buy", "mt-3 w-full text-lg")}>
-          Looks good, I&apos;m done
-        </button>
-        <p className="mt-1.5 text-center text-xs text-ink-soft">Demo: nothing is bought or charged.</p>
-        {confirmNew ? (
-          <div role="group" aria-labelledby="start-over" className="mt-3 rounded-md border border-line bg-paper px-4 py-3">
-            <p id="start-over" className="font-semibold text-ink">
-              Clear this cart and the chat?
-            </p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmNew(false);
-                  onNewCart();
-                }}
-                className={button("primary")}
-              >
-                Yes, start over
-              </button>
-              {/* The safe answer takes focus, since the button that opened this is gone. */}
-              <button type="button" autoFocus onClick={() => setConfirmNew(false)} className={button("secondary")}>
-                Keep my cart
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-sm">
-            <button type="button" onClick={onWhatsApp} disabled={busy || !counted.length} className={button("quiet")}>
-              Send on WhatsApp
-            </button>
-            <button type="button" onClick={onCopy} disabled={!counted.length} className={button("quiet")}>
-              Copy list
-            </button>
-            <button type="button" onClick={() => setConfirmNew(true)} disabled={busy} className={button("quiet")}>
-              Start a new cart
-            </button>
-          </div>
-        )}
-        {shareNote && (
-          <p role="status" className="mt-2 text-center text-sm text-ink-soft">
-            {shareNote}
-          </p>
-        )}
-      </section>
-
       {(hasPreferences(brief) || checks.length > 0) && (
         <header className="border-b border-line px-5 pb-4 pt-4">
           <Preferences brief={brief} disabled={busy} onTap={onTap} />
@@ -123,10 +71,10 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
         </header>
       )}
 
-      <div className="flex-1 px-5">
-        {empty && !busy && <p className="py-10 text-center text-ink-soft">Your cart fills up here while Jhola works.</p>}
+      <div className="flex-1">
+        {empty && !busy && <p className="px-5 py-10 text-center text-ink-soft">Your cart fills up here while Jhola works.</p>}
         {listing && (
-          <section aria-label="Shopping list" className="my-4 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-4 py-3">
+          <section aria-label="Shopping list" className="mx-5 my-4 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-4 py-3">
             <h3 className="wide text-sm font-semibold text-turmeric-text">Writing the list</h3>
             <ul className="mt-1.5 divide-y divide-turmeric/40 font-medium text-ink">
               {listing.map((line, i) => (
@@ -141,32 +89,46 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
             </p>
           </section>
         )}
-        {groups.map((g) => (
-          <section key={g} aria-label={groups.length > 1 ? cap(g) : undefined}>
-            {groups.length > 1 && <h3 className="wide mt-5 border-b-2 border-sign pb-1 text-sm font-semibold text-sign">{cap(g)}</h3>}
-            <ul className="divide-y divide-line">
-              {counted
-                .filter((l) => l.group === g)
-                .map((l) => (
+
+        {/* Lines by aisle, the way a shop is laid out. */}
+        {aisles.map((a) => {
+          const lines = counted.filter((l) => l.product.category === a);
+          return (
+            <section key={a} aria-label={AISLE[a].name}>
+              <h3 className="flex items-center justify-between gap-3 border-b border-line bg-wall px-5 py-1.5 text-sm font-semibold text-ink">
+                <span>
+                  <span aria-hidden className="mr-1.5">
+                    {AISLE[a].glyph}
+                  </span>
+                  {AISLE[a].name}
+                </span>
+                <span className="font-normal text-ink-soft">
+                  {lines.length} {lines.length === 1 ? "item" : "items"}
+                </span>
+              </h3>
+              <ul className="divide-y divide-line px-5">
+                {lines.map((l) => (
                   <LineRow
                     key={`${l.need_id}:${l.product.id}`}
                     line={l}
                     people={brief.people}
                     flash={flash.includes(l.product.id)}
                     disabled={busy}
-                    onQty={(packs) => onTap({ type: "pin", need_id: l.need_id, product_id: l.product.id, qty: packs }, `${l.product.name}: ${packs} pack${packs === 1 ? "" : "s"}`)}
+                    onQty={(n) => onTap({ type: "pin", need_id: l.need_id, product_id: l.product.id, qty: n }, `${l.product.name}: ${n} pack${n === 1 ? "" : "s"}`)}
                     onSwap={() => onSwap(l)}
                     onRemove={() => onTap({ type: "remove_need", need_id: l.need_id }, `Removed ${l.product.name}`)}
                   />
                 ))}
-            </ul>
-          </section>
-        ))}
+              </ul>
+            </section>
+          );
+        })}
         {placeholders.length > 0 && (
-          <ul aria-label="Being planned" className="divide-y divide-line">
+          <ul aria-label="Being planned" className="divide-y divide-line px-5">
             {placeholders.map((n) => (
-              <li key={n.id} className="flex items-center justify-between gap-3 py-3.5">
-                <span className="min-w-0">
+              <li key={n.id} className="flex items-center gap-3 py-3">
+                <span className="skeleton h-12 w-12 shrink-0 rounded-md" aria-hidden />
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-ink">{n.label}</span>
                   {n.why && <span className="mt-1 inline-block rounded-full bg-sign-soft px-2 py-0.5 text-xs font-semibold text-sign">{n.why}</span>}
                 </span>
@@ -177,7 +139,7 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
         )}
 
         {(cart.unmet.length > 0 || cart.dropped.length > 0 || cart.skipped.length > 0) && (
-          <section aria-label="Not in the cart" className="my-4 space-y-1 rounded-md border border-dashed border-ink-soft px-4 py-3 text-sm">
+          <section aria-label="Not in the cart" className="mx-5 my-4 space-y-1 rounded-md border border-dashed border-ink-soft px-4 py-3 text-sm">
             <h3 className="wide font-semibold text-ink">Not in the cart</h3>
             {cart.unmet.map((u) => (
               <p key={u.need_id} className="text-turmeric-text">
@@ -197,13 +159,48 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
           </section>
         )}
 
+        {counted.length > 0 && missed.length > 0 && (
+          <section aria-labelledby="missed" className="border-t border-line py-4">
+            <div className="flex items-baseline justify-between gap-3 px-5">
+              <h3 id="missed" className="wide font-semibold text-ink">
+                You might have missed
+              </h3>
+              <span className="text-xs text-ink-soft">Picked by code</span>
+            </div>
+            <ul className="mt-2.5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5 pb-1">
+              {missed.map((m) => (
+                <li key={m.product.id} className="flex w-36 shrink-0 snap-start flex-col rounded-md border border-line bg-paper p-2.5">
+                  <Thumb product={m.product} size="sm" />
+                  <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">{m.product.name}</p>
+                  <p className="truncate text-xs text-ink-soft">
+                    {m.product.brand} · {m.product.pack_label}
+                  </p>
+                  <p className="text-xs text-sign">{cap(m.why)}</p>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                    <span className="num font-bold text-ink">{rupees(m.product.price)}</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onTap({ type: "add_product", product_id: m.product.id }, `Added ${m.product.name}`)}
+                      aria-label={`Add ${m.product.name}, ${m.product.brand} ${m.product.pack_label}, ${rupees(m.product.price)}`}
+                      className="rounded-md border-2 border-sign px-2.5 py-0.5 text-sm font-bold text-sign hover:bg-sign-soft disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {[
           { title: "You may already have", hint: "Tick anything you're out of to add it.", lines: pantry },
-          { title: "You might also like", hint: "Ideas that go with it. Not in the total until you tick them.", lines: suggestions },
+          { title: "Ideas from Jhola", hint: "Not in the total until you tick them.", lines: suggestions },
         ]
           .filter((s) => s.lines.length)
           .map((s) => (
-            <section key={s.title} className="mb-3 mt-3 rounded-md bg-wall px-4 py-3" aria-label={s.title}>
+            <section key={s.title} className="mx-5 mb-3 mt-3 rounded-md bg-wall px-4 py-3" aria-label={s.title}>
               <h3 className="wide font-semibold text-ink">{s.title}</h3>
               <p className="text-sm text-ink-soft">{s.hint}</p>
               <ul className="mt-2 space-y-0.5">
@@ -232,8 +229,93 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
               </ul>
             </section>
           ))}
+
+        {counted.length > 0 && (
+          <section aria-labelledby="bill" className="mx-5 my-4 rounded-md border border-line px-4 py-3 text-sm">
+            <h3 id="bill" className="wide font-semibold text-ink">
+              Bill details
+            </h3>
+            <dl className="mt-2 space-y-1">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-soft">
+                  Items total ({counted.length} {counted.length === 1 ? "item" : "items"}, {packs} {packs === 1 ? "pack" : "packs"})
+                </dt>
+                <dd className="num text-ink">{rupees(cart.total)}</dd>
+              </div>
+              {budget != null && budget > 0 && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-soft">Your budget {rupees(budget)}</dt>
+                  <dd className={`num font-semibold ${cart.total > budget ? "text-chilli" : "text-sign"}`}>
+                    {cart.total > budget ? `${rupees(cart.total - budget)} over` : `${rupees(budget - cart.total)} left`}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-3 border-t border-dashed border-line pt-1.5 text-base font-bold text-ink">
+                <dt>Total</dt>
+                <dd className="num">{rupees(cart.total)}</dd>
+              </div>
+            </dl>
+            <p className="mt-1.5 text-xs text-ink-soft">Approximate prices, {report.prices_as_of}. No delivery fee: this is a demo.</p>
+          </section>
+        )}
+
+        {confirmNew ? (
+          <div role="group" aria-labelledby="start-over" className="mx-5 mb-4 rounded-md border border-line bg-paper px-4 py-3">
+            <p id="start-over" className="font-semibold text-ink">
+              Clear this cart and the chat?
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNew(false);
+                  onNewCart();
+                }}
+                className={button("primary")}
+              >
+                Yes, start over
+              </button>
+              {/* The safe answer takes focus, since the button that opened this is gone. */}
+              <button type="button" autoFocus onClick={() => setConfirmNew(false)} className={button("secondary")}>
+                Keep my cart
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-5 text-sm">
+            <button type="button" onClick={onWhatsApp} disabled={busy || !counted.length} className={button("quiet")}>
+              Send on WhatsApp
+            </button>
+            <button type="button" onClick={onCopy} disabled={!counted.length} className={button("quiet")}>
+              Copy list
+            </button>
+            <button type="button" onClick={() => setConfirmNew(true)} disabled={busy} className={button("quiet")}>
+              Start a new cart
+            </button>
+          </div>
+        )}
+        {shareNote && (
+          <p role="status" className="-mt-2 mb-4 text-center text-sm text-ink-soft">
+            {shareNote}
+          </p>
+        )}
       </div>
 
+      {/* Always in reach: what you'd pay and the one next step. */}
+      <div className="sticky bottom-0 z-10 flex items-center gap-3 border-t-2 border-sign bg-paper px-5 py-3">
+        <p className="leading-tight">
+          <span className="num block text-xl font-bold text-ink" aria-live="polite">
+            <span className="sr-only">Cart total: </span>
+            {rupees(cart.total)}
+          </span>
+          <span className="block text-xs text-ink-soft">
+            {counted.length} {counted.length === 1 ? "item" : "items"} · nothing is charged
+          </span>
+        </p>
+        <button type="button" onClick={onOrder} disabled={busy || !counted.length} className={button("buy", "ml-auto flex-1 whitespace-nowrap px-3 text-base sm:text-lg")}>
+          Looks good, I&apos;m done
+        </button>
+      </div>
     </article>
   );
 }

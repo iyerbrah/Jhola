@@ -1,7 +1,7 @@
 /**
  * "You might have missed": things that usually go with what's in the cart, picked by code from a fixed
  * table, never by the model. A suggestion is a kind the cart doesn't have yet, filled with one in-stock
- * product that fits the shopper's diet, allergies and rules, at the kind's typical price.
+ * product that fits the shopper's diet, allergies and rules, at a modest price for its kind.
  *
  * Shown under the cart; one tap adds it (the "add_product" action), and the solver takes it from there.
  */
@@ -68,10 +68,13 @@ export const GOES_WITH: Record<string, string[]> = {
 
 const words = (kind: string) => kind.replace(/_/g, " ");
 
-/** The product shoppers would usually get: in stock, allowed by the brief, nearest the kind's median price. */
+/**
+ * A modest add-on: in stock, allowed by the brief, at the kind's lower-quartile price. Not the cheapest
+ * (often an odd tiny pack) and not the median (a suggestion shouldn't be the priciest line in the cart).
+ */
 function typical(products: Product[], session: Session): Product | null {
   const ok = products.filter((p) => p.in_stock && !blockedBy(p, session.brief)).sort((a, b) => a.price - b.price || a.id.localeCompare(b.id));
-  return ok.length ? ok[Math.floor((ok.length - 1) / 2)] : null;
+  return ok.length ? ok[Math.floor((ok.length - 1) / 4)] : null;
 }
 
 const byKindCache = new WeakMap<Product[], Map<string, Product[]>>();
@@ -88,6 +91,8 @@ function byKind(products: Product[]): Map<string, Product[]> {
 /** Up to `limit` code-picked suggestions for this cart, in the order of the lines they go with. */
 export function missedFor(session: Session, cart: Cart, products: Product[], limit = 6): Missed[] {
   const kinds = byKind(products);
+  // An add-on, not a second shop: at most ₹200 or a fifth of the cart, whichever is more.
+  const cap = Math.max(200, cart.total / 5);
   const has = new Set([...session.needs.map((n) => n.kind), ...cart.lines.map((l) => l.product.sub_category)]);
   const out: Missed[] = [];
   for (const line of cart.lines.filter((l) => l.counted)) {
@@ -96,7 +101,7 @@ export function missedFor(session: Session, cart: Cart, products: Product[], lim
       if (has.has(kind)) continue;
       const p = typical(kinds.get(kind) ?? [], session);
       has.add(kind);
-      if (p) out.push({ kind, for_kind: line.product.sub_category, why: `goes with ${words(line.product.sub_category)}`, product: toLineProduct(p, packLabel(p)) });
+      if (p && p.price <= cap) out.push({ kind, for_kind: line.product.sub_category, why: `goes with ${words(line.product.sub_category)}`, product: toLineProduct(p, packLabel(p)) });
     }
   }
   return out;

@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { catalog, catalogIndex } from "@/lib/catalog";
 import type { Brief, Need, Session } from "@/lib/cart/types";
 import { solveSession } from "@/lib/chat/loop";
-import { Layouts } from "./Layouts";
+import { Preview } from "./Preview";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Cart layouts", robots: { index: false } };
+export const metadata: Metadata = { title: "Cart preview", robots: { index: false } };
 
 const need = (id: string, group: string, label: string, kind: string, amount: number, unit: Need["unit"], o: Partial<Need> = {}): Need => ({
   id,
@@ -26,8 +26,8 @@ const need = (id: string, group: string, label: string, kind: string, amount: nu
 });
 
 /**
- * Three ways to show the same cart, side by side, for choosing the cart's new look. A real cart from the
- * real solver over the real catalogue, with no model call. Development only.
+ * The cart on its own, over a real cart from the real solver and catalogue, with no model call.
+ * Development only.
  */
 export default function CartLayouts() {
   if (process.env.NODE_ENV === "production") notFound();
@@ -64,6 +64,6 @@ export default function CartLayouts() {
     need("bags", H, "Garbage bags", "garbage_bags", 1, "pack", { why: "for the bin" }),
   ];
   const session: Session = { brief, needs, pins: [], picks: {}, choices: {} };
-  const { cart, checks } = solveSession(session, { products: catalog, index: catalogIndex });
-  return <Layouts brief={brief} cart={cart} checks={checks} />;
+  const solved = solveSession(session, { products: catalog, index: catalogIndex });
+  return <Preview session={solved.session} cart={solved.cart} checks={solved.checks} />;
 }

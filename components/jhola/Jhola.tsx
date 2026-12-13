@@ -167,7 +167,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
                 </svg>
               </span>
             </button>
-            <main className="grid gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:pt-8">
+            <main className="grid grid-cols-[minmax(0,1fr)] gap-8 pt-6 lg:grid-cols-[minmax(0,1fr)_440px] lg:pt-8">
               <ChatPanel
                 turns={j.turns}
                 busy={j.busy}
@@ -184,7 +184,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
                 onOpenCart={() => setCartOpen(true)}
               />
               <div className="hidden lg:block">
-                <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto pb-4 pr-1">{panel()}</div>
+                <div className="sticky top-4 max-h-[calc(100vh-8rem)] overflow-y-auto pr-1">{panel()}</div>
               </div>
             </main>
           </>

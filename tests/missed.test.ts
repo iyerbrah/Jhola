@@ -31,6 +31,12 @@ describe("You might have missed", () => {
     expect(m[0].why).toBe("goes with bread");
   });
 
+  it("keeps add-ons small next to the cart", () => {
+    const s = session([need("atta", "atta")]);
+    const cart = solve(s, ctx);
+    for (const x of missedFor(s, cart, catalog)) expect(x.product.price).toBeLessThanOrEqual(Math.max(200, cart.total / 5));
+  });
+
   it("respects the diet and allergies", () => {
     const veg = session([need("bread", "bread")], { diet: "vegan" });
     const m = missedFor(veg, solve(veg, ctx), catalog);
