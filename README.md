@@ -176,7 +176,7 @@ Two deeper suites run on request: `--suite=core` (the [hand-written scenarios](e
 - The newest full run is committed as [evals/chat/results/latest-final.json](evals/chat/results/latest-final.json); other runs stay local.
 - Each full run adds a point to [evals/chat/history.json](evals/chat/history.json). **[/results](https://jhola.ramiyer.tech/results)** charts them, shows the newest run with every failed transcript, and puts live accuracy from real runs next to it.
 
-**The PR check is opt-in,** since each run costs money: add the `run-evals` label. It plays the 40 `ci` chats of the final suite (about $0.50) and fails on a rule break. Once a baseline is saved (`npm run eval:chat -- --ci --update-baseline`, which writes `evals/chat/baseline.json`), it also fails on:
+**The PR check is opt-in,** since each run costs money: add the `run-evals` label. It plays the 40 `ci` chats of the final suite on GPT-6 Luna (about $0.08) and fails on a rule break. Once a baseline is saved (`npm run eval:chat -- --ci --update-baseline`, which writes `evals/chat/baseline.json`), it also fails on:
 - fewer passes than the baseline, less one;
 - more collateral changes than the baseline;
 - cost per turn up by more than half.
