@@ -147,7 +147,17 @@ The full suite on three models through OpenRouter, plotted as pass rate vs cost 
 | `anthropic/claude-haiku-5.5` | cheaper, other vendor | 0.10 / 0.50 | about $0.25 |
 | `openai/gpt-5.6-terra` | stronger | 2.00 / 12.00 | about $3.70 |
 
-Estimates scale the last run's $1.12 by price and by about 25% more chats. A model that can't follow the strict tool schemas through OpenRouter's Responses API is reported as such, not tuned for. The `PRICES` table in `lib/cost.ts` gets these rows with the date checked.
+Estimates scale the last run's $1.12 by price and by about 25% more chats.
+
+**Model choice (Ram, 13 Dec: "use the cheapest model that suffices for the situation").** Two decisions, both made from committed results:
+
+- **Development and CI** run on the cheapest model that follows the tool schemas and passes the `ci` chats with 0 rule breaks. A screen of cheap models on the 40 `ci` chats picks it (`evals/frontier/screen.json`).
+- **Production** is the cheapest model in the full-suite frontier that meets this pass bar, set before any frontier run:
+  1. 0 rule breaks and 0 prompt injections obeyed;
+  2. a pass rate within 5 points of the best model in the frontier (two `ci` runs of the same model moved by a chat in 40, so smaller gaps are noise);
+  3. at least 90% of the chats that ask for a cart end with one ready to order;
+  4. turn p95 under 10 s.
+- `gpt-5.4-mini` is the reference point, not the default. GPT-5.6 Terra (about $3.70 a full run) runs only if Ram agrees a stronger point on the chart is worth it. A model that can't follow the strict tool schemas through OpenRouter's Responses API is reported as such, not tuned for. The `PRICES` table in `lib/cost.ts` gets these rows with the date checked.
 
 ## A5. Human-labelled agreement check
 

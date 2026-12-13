@@ -1,11 +1,18 @@
 /**
  * USD prices per 1M tokens. OpenAI direct from developers.openai.com/api/docs/pricing (checked Oct 25, 2026);
- * OpenRouter from openrouter.ai/api/v1/models (checked Nov 12, 2026), the same rates for this model.
+ * OpenRouter from openrouter.ai/api/v1/models (gpt-5.4-mini checked Nov 12, 2026; the rest Dec 13, 2026).
  * Update this table if you change OPENAI_MODEL / OPENROUTER_MODEL or prices change.
  */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
   "gpt-5.4-mini": { input: 0.75, cached: 0.075, output: 4.5 },
   "openai/gpt-5.4-mini": { input: 0.75, cached: 0.075, output: 4.5 },
+  // Candidates in the cost / quality frontier (evals/frontier).
+  "openai/gpt-5-nano": { input: 0.05, cached: 0.01, output: 0.4 },
+  "deepseek/deepseek-v4-flash": { input: 0.09, cached: 0.018, output: 0.18 },
+  "anthropic/claude-haiku-5.5": { input: 0.1, cached: 0.01, output: 0.5 },
+  "openai/gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
+  "openai/gpt-5.4-nano": { input: 0.2, cached: 0.02, output: 1.25 },
+  "openai/gpt-5.6-terra": { input: 2, cached: 0.2, output: 12 },
 };
 
 type Usage = { input_tokens: number; cached_tokens: number; output_tokens: number };
