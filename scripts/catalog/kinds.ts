@@ -51,7 +51,7 @@ export const NEW_KINDS: Record<string, KindInfo> = {
   // Baking (split from baking_essentials).
   cake_mix: { category: "bakery", terms: ["cake premix", "brownie mix", "pancake mix"], diet: ["veg"], contains: ["gluten", "dairy"] },
   baking_essence: { category: "bakery", terms: ["vanilla essence", "food essence", "flavouring essence"], diet: VV },
-  cocoa_powder: { category: "bakery", terms: ["cocoa", "drinking chocolate", "baking cocoa"], diet: ["veg"], contains: ["dairy"] },
+  cocoa_powder: { category: "bakery", terms: ["cocoa", "drinking chocolate", "baking cocoa"], diet: VVJ }, // pure cocoa; "drinking chocolate" names get dairy by keyword
   // Vegetables and herbs (split from leafy_vegetables, root_vegetables and gourd).
   methi_leaves: { category: "fruits_vegetables", terms: ["methi", "fenugreek leaves", "fresh methi"], diet: VVJ },
   dill_leaves: { category: "fruits_vegetables", terms: ["suva", "shepu", "sabbasige"], diet: VVJ },
