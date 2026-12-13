@@ -448,7 +448,7 @@ export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise
           for (const c of res.calls) if (!ran.has(c.call_id)) run(c);
           step({ kind: "model", name: res.model, ok: true, ms: Date.now() - t, ...res.usage }, { tool_calls: res.calls.map((c) => c.name) });
         } catch (err) {
-          step({ kind: "model", name: model || "model", ok: false, ms: Date.now() - t, error: err instanceof LlmError ? err.kind : "unexpected" });
+          step({ kind: "model", name: model || "model", ok: false, ms: Date.now() - t, error: err instanceof LlmError ? err.kind : "unexpected" }, { detail: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) });
           await chain;
           if (controller.signal.aborted || (err instanceof LlmError && err.kind === "timeout")) return end(stopped());
           if (!(err instanceof LlmError)) throw err;

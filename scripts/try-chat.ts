@@ -32,7 +32,7 @@ async function main() {
       if (e.type === "status") console.log(`  … ${e.text}`);
       if (e.type === "brief") console.log(`  ⟶ ${e.brief!.summary}`);
     },
-    log: () => {},
+    log: process.env.DEBUG_LLM ? (line: unknown) => console.error(JSON.stringify(line)) : () => {},
   };
   let session = emptySession();
   const history: ChatTurn[] = [];
