@@ -7,6 +7,7 @@
  *   npm run eval:chat -- --ci            # its PR check: 40 chats, 47 turns, about $0.50
  *   npm run eval:chat -- --suite=core    # the original eval, for deeper runs (about 95 turns, about $1.10)
  *   npm run eval:chat -- --suite=goal    # the goal suite, for deeper runs (about 95 turns, about $1.10)
+ *   npm run eval:chat -- --frontier      # a frontier point for OPENROUTER_MODEL (add --ci for the screen): evals/frontier
  *   npm run eval:chat -- --suite=all     # every scenario of every suite (about 320 turns, about $3.70)
  *   npm run eval:chat -- --max-usd=0.5   # stop starting scenarios once this much would be spent (final defaults to 1.80)
  *   npm run eval:chat -- --id=pasta-night --group=edit
@@ -22,6 +23,7 @@ import { allScenarios, setUp } from "../evals/chatScenarios";
 import { EST_USD_PER_TURN, FINAL_CAP_USD, scoreChat, summariseChat, type ChatScenario, type ChatSummary, type ScenarioScore, type TurnOutcome } from "../evals/chatScore";
 import { checkChatGate, renderChatReport, type ChatBaseline } from "../evals/chatGate";
 import { appendHistory, HISTORY_FILE, historyEntry, LATEST_FILE, type HistoryEntry } from "../evals/history";
+import { pointFile, toPoint } from "../evals/frontier";
 
 for (const f of [".env.local", ".env"]) {
   try {
@@ -181,7 +183,10 @@ async function main() {
   // A full run of the final suite is the one the Results page shows: it replaces the latest run (with its
   // transcripts) and adds a point to the history. Anything else (a PR check, another suite, a few ids) is
   // saved under its own time and doesn't touch either.
-  const full = suite === "final" && !ci && !arg("id") && !arg("group") && skipped.length === 0;
+  const complete = suite === "final" && !arg("id") && !arg("group") && skipped.length === 0;
+  // --frontier: a point on the cost / quality chart for this model (evals/frontier), not the site's latest run.
+  const frontier = flag("frontier");
+  const full = complete && !ci && !frontier;
   const stamp = meta.ran_at.slice(0, 19).replace(/:/g, "-");
   const file = full ? LATEST_FILE : `evals/chat/results/${stamp}-${suite}${ci ? "-ci" : ""}.json`;
   const note = arg("note") ?? "";
@@ -191,6 +196,18 @@ async function main() {
   console.log(headline);
   if (failures.length) console.log(`${failures.length} failed check(s); see ${file}`);
   console.log(`Saved ${file}`);
+  if (frontier) {
+    if (!complete) {
+      console.error("--frontier needs the whole final suite (or its ci chats): no --id, --group or skipped chats.");
+      process.exit(1);
+    }
+    const point = toPoint({ model: meta.model, suite: ci ? "ci" : "final", ran_at: meta.ran_at, commit, spent_usd: meta.spent_usd, summary, failedIds: scores.filter((x) => !x.passed).map((x) => x.id) });
+    const out = pointFile(point.suite, point.model);
+    mkdirSync(out.slice(0, out.lastIndexOf("/")), { recursive: true });
+    writeFileSync(out, JSON.stringify(point, null, 1) + "\n");
+    console.log(`Saved the frontier point ${out}`);
+    return;
+  }
   if (full) {
     const history: HistoryEntry[] = existsSync(HISTORY_FILE) ? JSON.parse(readFileSync(HISTORY_FILE, "utf8")) : [];
     const next = appendHistory(history, historyEntry({ ran_at: meta.ran_at, model: meta.model, commit, note, spent_usd: meta.spent_usd, summary }));

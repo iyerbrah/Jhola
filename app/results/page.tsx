@@ -5,10 +5,12 @@ import Link from "next/link";
 import { day, pct, secs, usd } from "@/components/format";
 import { REPO_URL, SiteFooter } from "@/components/SiteFooter";
 import { SignHeadline, SiteHeader } from "@/components/SiteHeader";
+import { FrontierChart } from "@/components/results/FrontierChart";
 import { TrendChart, type TrendPoint } from "@/components/results/TrendChart";
 import { button, CARD, H2, H3, Notice, StatBoard } from "@/components/ui";
 import type { ChatSummary, ScenarioScore } from "@/evals/chatScore";
 import { change, HISTORY_FILE, LATEST_FILE, THEMES, themeScores, type HistoryEntry } from "@/evals/history";
+import { cheapestThatSuffices, FRONTIER_DIR, judge, type FrontierPoint, type FrontierSuite } from "@/evals/frontier";
 import { loadStats, type Stats } from "@/lib/log/stats";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +37,20 @@ const read = <T,>(file: string): T | null => {
   }
 };
 
+
+/** Every saved frontier point of one suite (evals/frontier/<suite>/*.json). */
+const frontierPoints = (suite: FrontierSuite): FrontierPoint[] => {
+  const dir = path.join(process.cwd(), FRONTIER_DIR, suite);
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => read<FrontierPoint>(path.join(FRONTIER_DIR, suite, f)))
+      .filter((p): p is FrontierPoint => p != null);
+  } catch {
+    return [];
+  }
+};
 
 const CATEGORY: Record<string, string> = {
   not_ready: "Cart not ready to order",
@@ -288,6 +304,8 @@ export default async function ResultsPage() {
           </section>
         )}
 
+        <Frontier />
+
         {/* 7. How to read this */}
         <section aria-labelledby="read" className="mt-14 max-w-3xl">
           <h2 id="read" className={H2}>
@@ -318,6 +336,31 @@ export default async function ResultsPage() {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+/** The cost / quality frontier: the full suite on several models, and the one that's cheapest while good enough. */
+function Frontier() {
+  const full = frontierPoints("final");
+  const screen = frontierPoints("ci");
+  const points = full.length ? full : screen;
+  if (!points.length) return null;
+  const which = full.length ? "the whole final suite" : `the ${screen[0].scenarios} ci chats (a screen; the full suite comes next)`;
+  const chosen = cheapestThatSuffices(points);
+  return (
+    <section aria-labelledby="frontier" className="mt-14">
+      <h2 id="frontier" className={H2}>
+        Cost against quality, across models
+      </h2>
+      <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
+        The same chats on {points.length} models, on {which}. Jhola runs on the cheapest one that meets a bar set before the runs: no rule breaks, no prompt injections obeyed, a pass
+        rate within 5 points of the best, at least 90% of carts ready to order, and a p95 turn under 10 s.
+        {chosen ? ` By that bar it's ${chosen.model}.` : " No model meets it yet."}
+      </p>
+      <div className="mt-6">
+        <FrontierChart points={points} verdicts={judge(points)} chosen={chosen?.model ?? null} caption={`Pass rate against cost per turn on ${which}.`} />
+      </div>
+    </section>
   );
 }
 
