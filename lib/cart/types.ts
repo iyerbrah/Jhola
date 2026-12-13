@@ -211,7 +211,12 @@ export type Cart = {
   skipped: { need_id: string; label: string; rule: string; reason: "have" | "rule" }[];
   /** The lowest total that keeps every counted main and core need (cheapest options). */
   floor_inr: number;
+  /** "You might have missed": code-picked things that go with the cart, not in it (lib/cart/missed.ts). */
+  missed?: Missed[];
 };
+
+/** A kind that usually goes with one in the cart, filled with one typical product. */
+export type Missed = { kind: string; for_kind: string; why: string; product: LineProduct };
 
 export type CheckStatus = "pass" | "warn" | "fail";
 export type Check = { id: string; status: CheckStatus; label: string };

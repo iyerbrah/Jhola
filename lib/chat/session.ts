@@ -48,6 +48,8 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pin"), need_id: z.string().max(32), product_id: z.string().max(12), qty: z.number().int().min(1).max(10).nullable() }),
   z.object({ type: z.literal("unpin"), need_id: z.string().max(32) }),
   z.object({ type: z.literal("remove_need"), need_id: z.string().max(32) }),
+  /** "You might have missed": add one pack of this product as a need of its own. */
+  z.object({ type: z.literal("add_product"), product_id: z.string().max(12) }),
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 
@@ -101,6 +103,31 @@ export function applyAction(s: Session, a: Action, index: CatalogIndex): Session
       const { [a.need_id]: _gone, ...choices } = s.choices ?? {};
       void _gone;
       return { ...s, needs: s.needs.filter((n) => n.id !== a.need_id), pins: s.pins.filter((x) => x.need_id !== a.need_id), choices };
+    }
+    case "add_product": {
+      const p = index.get(a.product_id);
+      if (!p || !p.in_stock) return "That product isn't available right now.";
+      const blocked = blockedBy(p, s.brief);
+      if (blocked) return `${p.name} doesn't fit "${blocked === "diet" ? DIET_LABELS[s.brief.diet!] : blocked}".`;
+      if (s.needs.some((n) => n.kind === p.sub_category && n.ticked)) return "There's already one of those in the cart.";
+      if (s.needs.length >= 40) return "The cart is full: remove something first.";
+      const id = `add-${p.sub_category.replace(/[^a-z0-9_-]/g, "")}`.slice(0, 32);
+      const need = {
+        id,
+        group: "added",
+        label: p.sub_category.charAt(0).toUpperCase() + p.sub_category.slice(1).replace(/_/g, " "),
+        kind: p.sub_category,
+        amount: 1,
+        unit: "pack" as const,
+        per_person: false,
+        role: "core" as const,
+        ticked: true,
+        count: null,
+        prefer: null,
+        why: "you added it",
+        confidence: "sure" as const,
+      };
+      return { ...s, needs: [...s.needs.filter((n) => n.id !== id), need], pins: [...s.pins.filter((x) => x.need_id !== id), { need_id: id, product_id: p.id, qty: 1 }] };
     }
   }
 }

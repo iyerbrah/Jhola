@@ -12,6 +12,7 @@
  *   for the shopper to confirm.
  * - Limits keep a confused model from running up time or cost. A turn that hits one changes nothing.
  */
+import { missedFor } from "../cart/missed";
 import { randomUUID } from "node:crypto";
 import type { Product } from "../schema";
 import type { CatalogIndex } from "../catalog";
@@ -127,7 +128,8 @@ const GAVE_UP: Record<Exclude<StopReason, "finished">, Record<Lang, string>> = {
 
 /** Solves a session as the shopper has it now. */
 export function solveSession(session: Session, ctx: { products: Product[]; index: CatalogIndex }): Solved {
-  const cart = solve(session, ctx);
+  const solved = solve(session, ctx);
+  const cart = { ...solved, missed: missedFor(session, solved, ctx.products) };
   return { session: { ...session, picks: picksOf(cart) }, cart, checks: review(session, cart, ctx.index) };
 }
 
