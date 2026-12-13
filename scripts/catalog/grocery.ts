@@ -203,6 +203,15 @@ export function buildFromRows(input: Record<string, string>[], retired: string[]
   for (const [kind, n] of inStock)
     if (n < MIN_IN_STOCK_PER_KIND) errors.push(`kind ${kind}: ${n} in stock, needs at least ${MIN_IN_STOCK_PER_KIND} (add products or mark more in stock)`);
 
+  // A search term that is another kind's own name sends searches (and the agent's kind index) to the
+  // wrong shelf: "soy sauce" on a chilli sauce, "cold coffee" on coffee powder.
+  const kindNames = new Map([...kindCategory.keys()].map((k) => [k.replace(/_/g, " "), k]));
+  for (const p of products)
+    for (const t of p.search_terms ?? []) {
+      const other = kindNames.get(t);
+      if (other && other !== p.sub_category) errors.push(`${p.id} ${p.name}: search term "${t}" is the name of kind ${other}; leave it to that kind`);
+    }
+
   products.sort((a, b) => idNumber(a.id) - idNumber(b.id));
   return { products, rows, assigned, errors };
 }
