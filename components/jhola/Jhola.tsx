@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listText } from "@/lib/chat/client";
+import { loadUsual, type Usual } from "@/lib/chat/usual";
 import { fitsDiet } from "@/lib/requirements";
 import { isFood } from "@/lib/schema";
 import type { Line } from "@/lib/cart/types";
@@ -127,6 +128,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
           // Same columns as the sign, so the box never runs under the hanging board.
           <div className="grid gap-10 pt-6 sm:pt-10 lg:grid-cols-[1fr_360px]">
             <div className="max-w-2xl">
+              <MyUsual onOrder={j.orderUsual} />
               <StartBox onSend={j.send} />
               <section aria-labelledby="how-it-goes" className="mt-12">
                 <h2 id="how-it-goes" className={H2}>
@@ -229,6 +231,45 @@ function followUps(now: ReturnType<typeof useJhola>["now"]): string[] {
   else if (b.quality !== "value") chips.push("Cheaper brands");
   chips.push(lines.some((l) => isFood(l.product)) ? "Add something for dessert" : "Anything I've missed?");
   return chips.slice(0, 4);
+}
+
+/** The last order in this browser, one tap to build again. Shown only after mount: it lives in localStorage. */
+function MyUsual({ onOrder }: { onOrder: () => Promise<string | null> }) {
+  const [usual, setUsual] = useState<Usual | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setUsual(loadUsual()), []);
+  if (!usual) return null;
+  const when = new Date(usual.saved_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return (
+    <section aria-labelledby="usual" className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border-2 border-sign bg-paper px-4 py-3">
+      <p className="min-w-0 flex-1">
+        <span id="usual" className="block font-semibold text-ink">
+          Your usual
+        </span>
+        <span className="block text-sm text-ink-soft">
+          {usual.items} {usual.items === 1 ? "item" : "items"}, <span className="num">{rupees(usual.total)}</span> on {when}. Same products, prices checked again.
+        </span>
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(await onOrder());
+          setBusy(false);
+        }}
+        className={button("primary", "shrink-0")}
+      >
+        {busy ? "Building…" : "Order my usual"}
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-chilli">
+          {error}
+        </p>
+      )}
+    </section>
+  );
 }
 
 function StartBox({ onSend }: { onSend: (s: string) => void }) {
