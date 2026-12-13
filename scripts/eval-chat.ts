@@ -3,12 +3,12 @@
  * Saves evals/chat/results/<time>.json (the public /results page reads the newest full run).
  *
  *   npm run eval:chat -- --note="..."    # THE eval, with a line on what changed since the last run (shown on /results)
- *   npm run eval:chat                    # THE eval (the final suite): 105 chats, 122 turns, about $1.40, capped at $1.50
+ *   npm run eval:chat                    # THE eval (the final suite): 123 chats, 140 turns, about $1.60, capped at $1.80
  *   npm run eval:chat -- --ci            # its PR check: 37 chats, 44 turns, about $0.50
  *   npm run eval:chat -- --suite=core    # the original eval, for deeper runs (about 95 turns, about $1.10)
  *   npm run eval:chat -- --suite=goal    # the goal suite, for deeper runs (about 95 turns, about $1.10)
  *   npm run eval:chat -- --suite=all     # every scenario of every suite (about 320 turns, about $3.70)
- *   npm run eval:chat -- --max-usd=0.5   # stop starting scenarios once this much would be spent (final defaults to 1.50)
+ *   npm run eval:chat -- --max-usd=0.5   # stop starting scenarios once this much would be spent (final defaults to 1.80)
  *   npm run eval:chat -- --id=pasta-night --group=edit
  *   npm run eval:chat -- --ci --update-baseline
  */

@@ -311,7 +311,7 @@ export default async function ResultsPage() {
               <a href={`${REPO_URL}/tree/main/evals/final`} className={button("quiet")}>
                 37-chat subset
               </a>{" "}
-              when the PR gets the run-evals label. A full run is capped at $1.50.
+              when the PR gets the run-evals label. A full run is capped at $1.80.
             </li>
           </ul>
         </section>

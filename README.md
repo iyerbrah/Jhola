@@ -144,7 +144,7 @@ The browser's session is untrusted: it's parsed, and the cart is always solved a
 
 ## Evaluation
 
-**`npm run eval:chat`** plays the final suite ([evals/final/suite.json](evals/final/suite.json)) against the real model: 105 chats and 122 turns across 18 groups, for about $1.40 (a run is capped at $1.50). Code checks every result; there is no LLM judge. The chats cover new carts, edits, diets and allergies, budgets, rules that must last over several turns, stock-outs and pins, questions both ways, requests it can't do, typos and Hinglish, prompt injection in the message and in a listing, and big changes that need a yes. Edits start from [saved sessions](evals/chat/sessions.json).
+**`npm run eval:chat`** plays the final suite ([evals/final/suite.json](evals/final/suite.json)) against the real model: 123 chats and 140 turns across 21 groups, for about $1.60 (a run is capped at $1.80). Code checks every result; there is no LLM judge. The chats cover new carts, edits, diets and allergies, budgets, rules that must last over several turns, stock-outs and pins, questions both ways, requests it can't do, typos, Hinglish and Hindi, speech-to-text input, the newer kinds (whole spices, home essentials, skincare), prompt injection in the message and in a listing, and big changes that need a yes. Edits start from [saved sessions](evals/chat/sessions.json).
 
 Two deeper suites run on request: `--suite=core` (the [hand-written scenarios](evals/chat/scenarios.json) and the [one-line requests](evals/queries.json) of the first version) and `--suite=goal` ([evals/goal/scenarios.json](evals/goal/scenarios.json)).
 
@@ -273,7 +273,7 @@ npm test                          # 355 unit and property tests (no API calls; t
 npm run typecheck                 # TypeScript (CI also runs lint, tests, the catalog and contrast checks and a build)
 npm run bench:solve               # the solver on 3,000 random sessions, no model calls
 npm run try:chat -- "pasta night for 4, vegetarian" "make it 6 people"   # a chat against the real model (about ₹0.5 a message)
-npm run eval:chat                 # the final suite: 105 chats (about $1.40, capped at $1.50)
+npm run eval:chat                 # the final suite: 123 chats (about $1.60, capped at $1.80)
 npm run eval:chat -- --ci         # the PR check: its 37 ci chats (about $0.50)
 npm run catalog:build             # check data/grocery.csv and rebuild data/catalog.json from it
 npm run catalog:coverage          # check the catalogue covers 339 everyday grocery requests

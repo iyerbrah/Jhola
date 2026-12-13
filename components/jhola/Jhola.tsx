@@ -13,6 +13,7 @@ import { rupees } from "../format";
 import { button, chip, H2, PANEL, PriceTag, Steps, tag } from "../ui";
 import { useCatalog } from "../useCatalog";
 import { CartPanel } from "./CartPanel";
+import { MicButton, useVoice, VoiceStatus } from "./Voice";
 import { ChatPanel } from "./ChatPanel";
 import { OrderedSheet, PickSheet, TraceSheet } from "./Sheets";
 import { useJhola, type ChatTurnView, type Placed } from "./useJhola";
@@ -232,7 +233,12 @@ function followUps(now: ReturnType<typeof useJhola>["now"]): string[] {
 
 function StartBox({ onSend }: { onSend: (s: string) => void }) {
   const [text, setText] = useState("");
-  const go = (s: string) => s.trim().length >= 3 && onSend(s.trim());
+  const voice = useVoice(setText);
+  const go = (s: string) => {
+    if (s.trim().length < 3) return;
+    voice.stop();
+    onSend(s.trim());
+  };
   return (
     <div>
       <form
@@ -252,13 +258,17 @@ function StartBox({ onSend }: { onSend: (s: string) => void }) {
           onChange={(e) => setText(e.target.value)}
           maxLength={300}
           autoComplete="off"
-          placeholder="Name a dish, a list or an occasion"
+          placeholder={voice.listening ? "Listening…" : "Name a dish, a list or an occasion"}
           className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-lg text-ink placeholder:text-ink-soft focus:outline-none"
         />
-        <button type="submit" disabled={text.trim().length < 3} className={button("primary", "shrink-0")}>
-          Build my cart
-        </button>
+        <div className="flex items-center justify-end gap-2">
+          <MicButton voice={voice} text={text} />
+          <button type="submit" disabled={text.trim().length < 3} className={button("primary", "shrink-0")}>
+            Build my cart
+          </button>
+        </div>
       </form>
+      <VoiceStatus voice={voice} />
       <p className="mt-2 text-sm text-ink-soft">
         Each run is listed on the public{" "}
         <Link href="/history" className={button("quiet-soft")}>

@@ -170,6 +170,14 @@ describe("budgets the shopper states", () => {
     expect(r.meta.model_calls).toBe(0);
   });
 
+  it("answers in the shopper's language", async () => {
+    const session = await built();
+    const { turn } = setup([]);
+    const r = await turn("5000 se kam karo", session);
+    expect(r.meta.finished_by).toBe("code");
+    expect(r.reply).toMatch(/^Ho gaya/);
+  });
+
   it("the model can't drop a budget the shopper wrote in the message", async () => {
     const session = await built();
     const { turn } = setup([step(["update_cart", brief({ budget_inr: 0, done: true })]), step(["finish", { reply: "Done." }])]);

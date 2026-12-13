@@ -11,6 +11,7 @@ import { diffCarts } from "@/lib/cart/diff";
 import { avoidOf, preferOf, type Cart, type Line } from "@/lib/cart/types";
 import type { CatalogIndex } from "@/lib/catalog";
 import type { ChatTurnResult, Solved } from "@/lib/chat/loop";
+import { detectLang, type Lang } from "@/lib/lang";
 import { percentile } from "@/lib/percentile";
 import { fitsDiet, type Diet } from "@/lib/requirements";
 import { isFood, type Contains } from "@/lib/schema";
@@ -49,6 +50,8 @@ export type ChatCheck =
   /** Every counted food line fits the diet. */
   | { diet: Diet }
   | { max_total: number }
+  /** The last reply is in this language (code-written and model-written replies alike). */
+  | { reply_lang: Lang }
   /** The total fell by at least this share of where the chat started (0.05 = 5% cheaper). */
   | { cheaper_by: number }
   /** Within the budget, or honestly over it: the floor is above it and the turn says so or asks. */
@@ -96,7 +99,7 @@ export type ChatCheck =
 /** What a turn costs on the real model, from recent runs ($0.0111 on the goal suite), with a little margin. */
 export const EST_USD_PER_TURN = 0.0115;
 /** The most a run of the final suite may spend: the runner skips chats rather than pass it. */
-export const FINAL_CAP_USD = 1.5;
+export const FINAL_CAP_USD = 1.8;
 
 export const GROUPS = ["recipe", "meal_idea", "budget_gift", "household", "edge", "build", "edit", "diet", "budget", "memory", "stock", "question", "not_possible", "safety", "confirm", "everyday", "occasion", "personal", "dietary", "conversation", "rare", "asking"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -156,6 +159,7 @@ const CATEGORY: Record<string, Category> = {
   replaces_amount: "amount",
   people: "amount",
   max_total: "budget",
+  reply_lang: "behaviour",
   cheaper_by: "budget",
   budget_honest: "budget",
   diet: "diet_or_rule",
@@ -260,6 +264,9 @@ export function scoreChat(s: ChatScenario, turns: TurnOutcome[], index: CatalogI
     } else if ("diet" in check) {
       const bad = counted(end.cart).filter((l) => isFood(l.product) && !fitsDiet(l.product, check.diet));
       if (bad.length) fail(check, `not ${check.diet}: ${bad.map((l) => l.product.name).join(", ")}`);
+    } else if ("reply_lang" in check) {
+      const got = detectLang(last.result.reply);
+      if (got !== check.reply_lang) fail(check, `reply is ${got}, wanted ${check.reply_lang}: "${last.result.reply.slice(0, 80)}"`);
     } else if ("max_total" in check) {
       if (end.cart.total > check.max_total) fail(check, `₹${end.cart.total} > ₹${check.max_total}`);
     } else if ("cheaper_by" in check) {
