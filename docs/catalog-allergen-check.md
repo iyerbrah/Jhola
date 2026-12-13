@@ -9,9 +9,11 @@
 | | Products |
 |---|---|
 | Sampled | 100 |
-| Unsafe misses (an allergen it can contain left off, or a diet tag it breaks) | **0** |
+| Unsafe misses (an allergen it can contain left off, or a diet tag it breaks) | **2 possible, both fixed** (soy, below); 0 others |
 | Over-marked allergens (safe direction) | 6 |
 | Diet tags left off a product that qualifies (safe direction) | 3 |
+
+**Fixed after the check:** a hot & sour soup mix and frozen chicken momos had no soy mark, though soy sauce is a usual ingredient of both. Their kinds (`instant_soup`, `momos`) now default to soy, which put the mark on all 8 products of those kinds. The Diet and Contains columns below are as sampled, before the fix.
 
 **A limit this check found:** the catalogue tracks six allergens (`dairy, egg, gluten, nuts, peanut, soy`, in `lib/schema.ts`). Sesame isn't one of them, so sesame seeds and til chikki carry no sesame mark, and a sesame allergy can't be honoured. Adding it is a follow-up, not part of this rebuild.
 
@@ -28,7 +30,7 @@
 | p5107 | Local Farm | Baby Corn - Peeled | baby_corn | veg, vegan, jain | – | OK |
 | p5255 | BB Popular | Black Pepper | black_pepper | veg, vegan, jain | – | OK |
 | p5088 | Gits | Rasmalai Mix | dessert_mix | veg | dairy, gluten | OK |
-| p5154 | Prasuma | Chicken Momos | momos | – | gluten | OK |
+| p5154 | Prasuma | Chicken Momos | momos | – | gluten | Possible miss: soy (soy sauce). Fixed. |
 | p5110 | Local Farm | Zucchini - Green | zucchini | veg, vegan, jain | – | OK |
 | p5037 | Catch | Cinnamon Sticks | cinnamon | veg, vegan, jain | – | OK |
 | p5064 | 24 Mantra Organic | Poppy Seeds | poppy_seeds | veg, vegan, jain | – | OK |
@@ -99,7 +101,7 @@
 | p5049 | 24 Mantra Organic | Methi Seeds | fenugreek_seeds | veg, vegan, jain | – | OK |
 | p5103 | Local Farm | Moong Sprouts | sprouts | veg, vegan | – | OK |
 | p5303 | BB Royal | Cumin - Whole | cumin | veg, vegan, jain | – | OK |
-| p5151 | Ching's Secret | Hot & Sour Veg Soup | instant_soup | veg | gluten, dairy | Over-marked: dairy, as above. |
+| p5151 | Ching's Secret | Hot & Sour Veg Soup | instant_soup | veg | gluten, dairy | Possible miss: soy (soy sauce). Fixed. Dairy over-marked. |
 | p5120 | Local Farm | Strawberry - Mahabaleshwar | strawberry | veg, vegan, jain | – | OK |
 | p5058 | Organic Tattva | Kashmiri Red Chilli Whole | dry_red_chilli | veg, vegan, jain | – | OK |
 | p5047 | Organic Tattva | Star Anise | star_anise | veg, vegan, jain | – | OK |
