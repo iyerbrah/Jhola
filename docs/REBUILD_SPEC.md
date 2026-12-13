@@ -198,10 +198,15 @@ If Upstash errors or times out (500 ms), the request is checked against an **in-
 ```
 - Build in the new directory → swap `current` → restart → health check (`/api/health`: app up, catalogue loaded, DB reachable). If the check fails, `current` is swapped back and restarted, and the deploy exits non-zero.
 - `jhola-deploy rollback` swaps to the previous release in seconds, with no rebuild. The last 5 releases are kept.
+- **Reaching the server:** every ramiyer.tech hostname now resolves to Cloudflare's proxy, which doesn't pass SSH, so today's deploy workflow (`ssh deploy@jhola.ramiyer.tech`) would time out; the last successful deploy was 14 Nov. `deploy.yml` will read the host from a repo variable, `DEPLOY_HOST` (the server's direct address, as the portfolio repo does), and `DEPLOY_KNOWN_HOSTS` must hold that address's host key. Both are repo settings Ram sets; the address is not committed.
 - **Needs a one-time manual step on the server** (the script doesn't update itself, and the systemd unit's `WorkingDirectory` moves to `/opt/jhola/current`): Ram runs a migration script with sudo, or tells me to run it over SSH. This is the only change outside the repo, and it happens after merge. The VPS is shared with other apps, so builds keep the existing memory limits.
 - Tested locally with a fake `releases/` tree (a shell test for swap, failed health check → auto-rollback, and manual rollback).
 
-### 7.5 p95 under 8 s
+### 7.5 Real client addresses behind Cloudflare
+
+The site is now proxied by Cloudflare (responses carry `server: cloudflare`). The repo's nginx config sets `X-Real-IP` to `$remote_addr`, which behind Cloudflare is a Cloudflare edge address, so unless the live config was changed by hand, **every shopper behind the same edge shares one rate-limit bucket and one visitor id** (`lib/http.ts`, `lib/visitor.ts`), and nginx's per-address caps apply to whole edges. Fix: `set_real_ip_from` for Cloudflare's published ranges plus `real_ip_header CF-Connecting-IP` in `deploy/nginx/jhola.conf`, so `$remote_addr` is the shopper again and spoofed headers from non-Cloudflare sources are ignored. Applied on the server by hand, like every nginx change; first I check what the live config has. A test checks the app's IP parsing; `/ops` shows distinct visitors per day, so a collapse would be visible.
+
+### 7.6 p95 under 8 s
 
 Today the eval p95 is 11.6 s. Candidate levers, each measured on the `ci` sample before it's kept:
 1. **Close calls without an extra model call:** today `choose` costs one more call on most first messages. Let `update_cart` take the choice inline when the solver's options are known from the index, or let code pick when the top two are within a small margin.
@@ -213,7 +218,7 @@ Target: **p95 < 8 s on the final suite** with the pass rate not lower than basel
 
 ## 8. Order of work (one branch, small commits)
 
-1. Reliability first (limiter, spend cap, durable logs, deploy script, `/api/health`) with tests. No model cost.
+1. Reliability first (limiter, spend cap, durable logs, deploy script and `DEPLOY_HOST`, Cloudflare real IP, `/api/health`) with tests. No model cost.
 2. Store, stock and substitution policy in the solver and review, with property tests extended to every policy and store.
 3. Order record changes and `/ops` (SQL, tests against seeded rows as `stats.ts` does).
 4. Shopper UI: pincode, policy control, images, voice, my usual, order screen, Hinglish/Hindi templates. Check on desktop and mobile in the browser pane, and with `check:contrast`.
@@ -265,7 +270,8 @@ Written here so the resume and portfolio don't drift again. Each is filled in fr
 | D5 | Daily spend cap on the live site | $3/day |
 | D6 | Frontier models | gpt-5.4-mini, claude-haiku-5.5, gpt-5.6-terra |
 | D7 | Model-run budget | about $15, hard stop at $20 |
-| D8 | Server step for the new deploy layout after merge | Ram runs the one-time migration script, or tells me to run it over SSH |
+| D8 | Server steps after merge: the new deploy layout, and the Cloudflare real-IP lines in nginx | Ram runs the one-time migration script, or tells me to run it over SSH |
+| D10 | Repo settings for deploys: `DEPLOY_HOST` variable and `DEPLOY_KNOWN_HOSTS` for the direct address | Ram sets both (I can't change repo settings with the current `gh` token) |
 | D9 | Human labels (about 25 min of Ram's time) before the PR, or after | Before, if possible; otherwise the PR says it's pending |
 
 Not in scope: real payments, real delivery, login, a real retailer's photos or stock, changing the production model.
