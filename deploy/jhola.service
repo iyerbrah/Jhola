@@ -11,20 +11,27 @@ Wants=network-online.target
 Type=simple
 User=jhola
 Group=jhola
-WorkingDirectory=/opt/jhola
+# /opt/jhola/current points at the release being served (see deploy/server/jhola-deploy).
+WorkingDirectory=/opt/jhola/current
 Environment=NODE_ENV=production
 Environment=NEXT_TELEMETRY_DISABLED=1
+# Log writes the database couldn't take wait here and are written again every 30 s.
+Environment=JHOLA_OUTBOX_DIR=/opt/jhola/shared/outbox
+Environment=DAILY_SPEND_CAP_USD=3
+# A restart lets the app flush log writes still in flight (up to 5 s).
+TimeoutStopSec=10
 # Only reachable from this machine; nginx forwards the public traffic.
-ExecStart=/usr/bin/node /opt/jhola/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+ExecStart=/usr/bin/node /opt/jhola/current/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
 Restart=always
 RestartSec=3
 
-# Lock the process down: it can read the app and write only its own .next folder.
+# Lock the process down: it can read the app and write only the releases (for .next/cache) and its outbox.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/jhola/.next
+# (-/opt/jhola/.next: the old single-folder build, served until the first release; skipped once gone)
+ReadWritePaths=/opt/jhola/releases /opt/jhola/shared/outbox -/opt/jhola/.next
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
