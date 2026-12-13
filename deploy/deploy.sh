@@ -6,14 +6,15 @@
 # Use it after changing deploy/jhola.service (only this script installs it) or if GitHub Actions is down.
 # It copies this folder as it is, including uncommitted changes. Run from anywhere in the project:
 #
-#   deploy/deploy.sh                    # deploys to ram@jhola.ramiyer.tech
+#   DEPLOY_HOST=<server address> deploy/deploy.sh   # deploys to ram@<server address>
+#   (jhola.ramiyer.tech itself goes through Cloudflare's proxy, which doesn't pass SSH)
 #   deploy/deploy.sh other@some-host    # or somewhere else
 #
 # The server asks once for ram's own password (for sudo), not the root password.
 # Secrets stay on the server in /opt/jhola/.env.production.local and are never copied.
 
 set -euo pipefail
-HOST=${1:-ram@jhola.ramiyer.tech}
+HOST=${1:-ram@${DEPLOY_HOST:?set DEPLOY_HOST to the server address, or pass user@host}}
 SITE=https://jhola.ramiyer.tech
 cd "${0:A:h}/.."
 export PATH="$HOME/.local/node/bin:$PATH"
@@ -44,7 +45,7 @@ ssh -t "$HOST" 'set -e
   for i in {1..20}; do curl -fs -o /dev/null http://127.0.0.1:3000/ && break; sleep 1; done
   curl -fsS -o /dev/null -w "→ App answered on the server: HTTP %{http_code}\n" http://127.0.0.1:3000/'
 
-if [[ "$HOST" == "ram@jhola.ramiyer.tech" ]]; then
+if [[ -z "${1:-}" ]]; then
   echo "→ Checking $SITE"
   curl -fsS -o /dev/null -w "→ Public site: HTTP %{http_code} in %{time_total}s\n" "$SITE/"
 fi

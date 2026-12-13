@@ -16,7 +16,7 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
 | --- | --- |
 | Live site | https://jhola.ramiyer.tech |
 | Server | Hostinger VPS, Ubuntu, nginx 1.28, Node.js 24 (NodeSource) |
-| SSH login | `<you>@jhola.ramiyer.tech`, your own sudo user; `sudo` asks for **that user's** password, not root's |
+| SSH login | `<you>@<server address>` (not the site's name: it goes through Cloudflare, which doesn't pass SSH), your own sudo user; `sudo` asks for **that user's** password, not root's |
 | DNS | Hostinger DNS: an A record for `jhola` pointing at the VPS, TTL 300 |
 | App code | `/opt/jhola`, owned by the `jhola` user, which has no login and no admin rights |
 | Secrets | `/opt/jhola/.env.production.local` (only on the server; deploys never copy or overwrite it) |
@@ -29,6 +29,25 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
 | Deploy state | `/var/lib/jhola-deploy`: a clone of the repo, `current` (the live commit) and `history` (every deploy) |
 | Staging copy | `~/jhola-src` in your home (only the manual `deploy/deploy.sh` uses it) |
 | Request log | PostgreSQL on this machine (127.0.0.1:5432), database `jhola`; the app creates its tables itself. Backups nightly in `/var/backups/jhola` |
+
+## Behind Cloudflare
+
+Since late November every ramiyer.tech name resolves to Cloudflare's proxy (SSL mode Full (strict)). Two things follow:
+
+- **SSH goes to the server's own address,** never to `jhola.ramiyer.tech`. GitHub's deploy reads it from the `DEPLOY_HOST` repo variable, and `DEPLOY_KNOWN_HOSTS` must hold that address's host key (one line: `<address> ssh-ed25519 AAAA…`). Both are under **Settings → Secrets and variables → Actions → Variables**. The address isn't written in this repo.
+- **nginx must take the shopper's address from Cloudflare,** or every shopper behind the same Cloudflare location shares one rate limit and one visitor id. [nginx/cloudflare-real-ip.conf](nginx/cloudflare-real-ip.conf) trusts `CF-Connecting-IP` only from Cloudflare's ranges. Install it once, then whenever `deploy/nginx/update-cloudflare-ips.sh` changes it:
+
+```bash
+scp deploy/nginx/cloudflare-real-ip.conf <you>@<server address>:
+```
+
+```bash
+ssh -t <you>@<server address> 'sudo install -m 644 cloudflare-real-ip.conf /etc/nginx/snippets/jhola-cloudflare-real-ip.conf && sudo nginx -t && sudo systemctl reload nginx'
+```
+
+  and add `include snippets/jhola-cloudflare-real-ip.conf;` to the live server block, as in [nginx/jhola.conf](nginx/jhola.conf).
+
+`https://jhola.ramiyer.tech/api/health` answers `{"ok":true,…}` when the app is up and its catalogue loaded; it also reports whether the database answers.
 
 ## Day to day
 
@@ -63,7 +82,7 @@ sudo /usr/local/sbin/jhola-deploy <commit SHA>
 `deploy/deploy.sh` still works and is needed in two cases: after changing [jhola.service](jhola.service) (only this script installs it), and if GitHub Actions is down. It copies the code from your Mac, including uncommitted changes, so prefer merging a PR.
 
 ```bash
-deploy/deploy.sh
+DEPLOY_HOST=<server address> deploy/deploy.sh
 ```
 
 It runs the tests, copies the code (never secrets), installs packages and builds on the server, installs the service file, then restarts the app. The server asks once for your password. The `npm warn` lines during the install are harmless.
@@ -73,11 +92,11 @@ It runs the tests, copies the code (never secrets), installs packages and builds
 Deploys never update `/usr/local/sbin/jhola-deploy`, the service file or nginx, so a merged PR can't give itself more access to the server. After changing [server/jhola-deploy](server/jhola-deploy), install it by hand, from the project folder on your Mac:
 
 ```bash
-scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@jhola.ramiyer.tech:
+scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
+ssh -t <you>@<server address> 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
 ```
 
 ### Apply an nginx change
@@ -242,7 +261,7 @@ sudo chmod 600 /opt/jhola/.env.production.local
 ### 6. First deploy (on your Mac)
 
 ```bash
-deploy/deploy.sh
+DEPLOY_HOST=<server address> deploy/deploy.sh
 ```
 
 If you're logging in to a different server or user, pass it: `deploy/deploy.sh user@host`. The first SSH connection to a new name asks you to confirm the server's fingerprint; type `yes`.
@@ -288,17 +307,17 @@ ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ~/.ssh/jhola_deploy
 Copy the setup files and the public key to the server, then run the setup (it asks for your password twice: once to log in, once for sudo):
 
 ```bash
-scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@jhola.ramiyer.tech:
+scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
+ssh -t <you>@<server address> 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
 ```
 
 It ends with `✓ GitHub deploy access is set up`. Test the key by deploying the latest `main` with it. This is a real deploy, ending with `✓ Deployed` and the commit:
 
 ```bash
-git fetch origin && ssh -i ~/.ssh/jhola_deploy -o IdentitiesOnly=yes deploy@jhola.ramiyer.tech "$(git rev-parse origin/main)"
+git fetch origin && ssh -i ~/.ssh/jhola_deploy -o IdentitiesOnly=yes deploy@<server address> "$(git rev-parse origin/main)"
 ```
 
 Then give GitHub the private key and the server's host key:
@@ -308,21 +327,22 @@ gh secret set DEPLOY_SSH_KEY < ~/.ssh/jhola_deploy
 ```
 
 ```bash
-ssh-keyscan -t ed25519 jhola.ramiyer.tech 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS
+ssh-keyscan -t ed25519 <server address> 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS
+gh variable set DEPLOY_HOST --body "<server address>"
 ```
 
-The host key's fingerprint should match what your Mac saw when you first connected: `ssh-keygen -F jhola.ramiyer.tech -l` and `ssh-keyscan -t ed25519 jhola.ramiyer.tech 2>/dev/null | ssh-keygen -lf -` print the same `SHA256:…`.
+The host key's fingerprint should match what your Mac saw when you first connected: `ssh-keygen -F <server address> -l` and `ssh-keyscan -t ed25519 <server address> 2>/dev/null | ssh-keygen -lf -` print the same `SHA256:…`.
 
 ### 10. Add the database (the request log)
 
 Copy the setup script to the server and run it. It installs PostgreSQL (listening on this machine only), creates the `jhola` database, sets up nightly backups, writes `DATABASE_URL` and `VISITOR_SECRET` into the secrets file and restarts the app. From your Mac:
 
 ```bash
-scp deploy/server/setup-postgres.sh <you>@jhola.ramiyer.tech:
+scp deploy/server/setup-postgres.sh <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-postgres.sh'
+ssh -t <you>@<server address> 'sudo bash setup-postgres.sh'
 ```
 
 It ends with `✓ PostgreSQL is ready`. The app creates its tables the first time it saves a request, so there's nothing else to run. Without the database the site still works; requests just aren't kept.
@@ -332,7 +352,7 @@ It ends with `✓ PostgreSQL is ready`. The app creates its tables the first tim
 | What you see | Cause and fix |
 | --- | --- |
 | `sudo: Authentication failed` | It wants the password of the user you're logged in as, not root's. If that's forgotten, become root with `su -` (root's password) and run `passwd <you>`. |
-| `ssh: Could not resolve hostname` | The SSH target is wrong. It should be `<you>@jhola.ramiyer.tech`, or `<you>@` the VPS's IP. |
+| `ssh: Could not resolve hostname` | The SSH target is wrong. It should be `<you>@` the VPS's address: the site name goes through Cloudflare. |
 | certbot: `Invalid Location header` or an IP that isn't the VPS | The domain in the command or in `server_name` doesn't point to this server. Check `dig +short <domain>` and `grep server_name /etc/nginx/sites-available/jhola`. Five failed tries block that domain for an hour. |
 | certbot: timeout during connect | Port 80 is blocked. Check `sudo ufw status` shows `Nginx Full`, and check Hostinger's firewall. |
 | nginx shows "502 Bad Gateway" | The app isn't running. `systemctl status jhola` and `sudo journalctl -u jhola -n 50` show why; usually a missing or misspelled value in the secrets file. |
