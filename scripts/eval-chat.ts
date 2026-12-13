@@ -81,11 +81,19 @@ async function play(s: ChatScenario): Promise<{ score: ScenarioScore; transcript
   return { score: scoreChat(s, turns, setup.index), transcript };
 }
 
+/**
+ * A run where the provider refuses every call (a revoked key, no credit, an outage) would otherwise score as a
+ * model that gives up on everything. Once the first few scenarios all fail that way, stop and save nothing.
+ */
+const OUTAGE_AFTER = 3;
+const outage = { scenarios: 0, worked: false };
+const providerRefused = (score: ScenarioScore) => score.failures.some((f) => f.check === "status" && f.detail.includes("(provider_error)"));
+
 async function runAll(list: ChatScenario[], capUsd: number | null, skipped: string[]) {
   const out = new Map<string, { score: ScenarioScore; transcript: Transcript[] }>();
   let next = 0;
   const worker = async () => {
-    while (next < list.length) {
+    while (next < list.length && !(outage.scenarios >= OUTAGE_AFTER && !outage.worked)) {
       const s = list[next++];
       // The cost cap: a scenario starts only if its estimate fits in what's left, counting the ones still playing.
       const estimate = s.turns.length * perTurn();
@@ -100,6 +108,8 @@ async function runAll(list: ChatScenario[], capUsd: number | null, skipped: stri
         spend.spent += r.transcript.reduce((sum, t) => sum + t.cost_usd, 0);
         spend.turns += r.transcript.length;
         out.set(s.id, r);
+        if (providerRefused(r.score) && r.transcript.every((t) => t.model_calls === 0)) outage.scenarios++;
+        else outage.worked = true;
         console.log(`${r.score.passed ? "✓" : "✗"} ${s.id}${r.score.passed ? "" : `: ${r.score.failures.map((f) => `${f.check} (${f.detail})`).join("; ")}`}`);
       } catch (err) {
         console.error(`✗ ${s.id}: crashed: ${err instanceof Error ? err.message : err}`);
@@ -135,6 +145,10 @@ async function main() {
   const started = Date.now();
   const skipped: string[] = [];
   let runs = await runAll(list, capUsd, skipped);
+  if (outage.scenarios >= OUTAGE_AFTER && !outage.worked) {
+    console.error(`Stopped: the model provider refused every call in the first ${OUTAGE_AFTER} scenarios. Check ${apiKeyName()} and the account's credit. Nothing saved.`);
+    process.exit(1);
+  }
   if (ci) {
     // A failed scenario gets one re-run, to rule out a fluke.
     const failed = runs.filter((r) => !r.score.passed).map((r) => r.id);
