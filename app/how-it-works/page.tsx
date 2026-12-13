@@ -122,11 +122,19 @@ export default function HowItWorks() {
     },
     {
       title: "A grocery catalogue checked by code",
-      body: `${catalog.length.toLocaleString("en-IN")} grocery products in ${report.kinds} kinds (${food.toLocaleString("en-IN")} food and drink, ${(catalog.length - food).toLocaleString("en-IN")} household, cleaning, personal, baby and pet care), kept in one CSV file. A build checks every row: stable IDs, honest diet tags, what each food contains (dairy, gluten, nuts and more, so "no dairy" is a hard rule), and at least 3 choices in stock for every kind. A coverage check confirms that 130+ everyday grocery requests can be filled. Prices are approximate (${report.prices_as_of}).`,
+      body: `${catalog.length.toLocaleString("en-IN")} grocery products in ${report.kinds} kinds (${food.toLocaleString("en-IN")} food and drink, ${(catalog.length - food).toLocaleString("en-IN")} household, cleaning, personal, baby and pet care), kept in one CSV file. A build checks every row: stable IDs, honest diet tags, what each food contains (dairy, gluten, nuts and more, so "no dairy" is a hard rule), and at least 3 choices in stock for every kind. A coverage check confirms that 330+ everyday grocery and household requests can be filled. Prices are approximate (${report.prices_as_of}).`,
     },
     {
       title: "Shareable carts",
       body: "A share link stores the chat's brief, needs and pins, not a frozen list: opening it solves the cart again against today's stock and prices.",
+    },
+    {
+      title: "Add-ons picked by code",
+      body: "“You might have missed” comes from a fixed table of what goes with what (pasta → pasta sauce, toothpaste → toothbrush), not from the model. Each add-on is a kind the cart lacks, filled with an in-stock product that fits the diet, allergies and rules, at a modest price.",
+    },
+    {
+      title: "My usual",
+      body: "An order is kept in your browser. Next time, “Order my usual” brings back the same products, solved again for today's stock and prices, with no model call; the order is counted as a reorder on Ops.",
     },
   ];
 

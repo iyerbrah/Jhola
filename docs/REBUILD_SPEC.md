@@ -27,7 +27,7 @@ Decisions so far:
 - **Scope:** lead with the three, keep the rest, drop dark stores.
 - **Data source:** the full CC0 Kaggle "BigBasket Products" dataset.
 - **Catalogue size:** about 8k products and about 450 kinds.
-- **Cart display:** open. Ram will think about it, so phase 4 starts with options to choose from.
+- **Cart display:** decided 14 Dec: a quick-commerce cart pattern in Jhola's own look. That means compact rows with a stepper, grouped by aisle; "You might have missed" add-ons picked by code; bill details; and a sticky total with the done button. It copies no other shop's name, colours or copy. Built in phase 4b, with my usual.
 - **Order:** this order stays (catalogue → voice → cart display first), chosen after weighing hiring signal. To keep the catalogue's hiring value, the README tells it as a retrieval-at-scale result: coverage grew from 135 to about 350 requests while cost per turn and p95 held. That's why phase 2 directly follows phase 1.
 
 ---
