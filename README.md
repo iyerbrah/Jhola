@@ -178,13 +178,16 @@ Latency is reported but never fails the check.
 | `carts`, `cart_items` | the cart before and after a turn | seeing exactly what a shopper got |
 | `trace_steps` | model or tool call in a turn: name, ok, ms, tokens, error | finding the slow or failing step |
 | `feedback` | 👍/👎 on a reply (one per visitor, can be changed or cleared) | helpful replies, tied to the turn it rates |
-| `orders` | "Looks good, I'm done": the server's own total and lines, checks failed, messages before it, and the shopper's stars, comment and name | the success metrics on `/history` and `/results` |
+| `orders` | "Looks good, I'm done": the server's own total and lines, checks failed, messages before it, the run's budget, whether it began from "my usual", and the shopper's stars, comment and name | the success metrics on `/history`, `/results` and `/ops` |
 | `shared_carts` | share link: the session's brief, needs and pins | `/c/<id>`, solved again against today's stock |
 
 - **Schema:** applied on first use (create-if-missing, additive only), so deploys need no migration step. Rows from the first version's 3-cart builder (kind `build`) stay and still count in History's daily chart.
 - **Privacy:** visitors are an HMAC of the address and the day. Phone numbers and emails are masked in every stored text.
 - **Success:** a run (every turn with the same session id) succeeds when the shopper presses "Looks good, I'm done". Primary metric: the share of runs that do. Secondary: chat messages before it, and the stars on the thank-you popup.
 - **[`/history`](https://jhola.ramiyer.tech/history):** public. The success metrics first, then every run with its outcome, rating, feedback, cost, time and calls, then the last 30 days' numbers and charts. A run's page leads with the order and its rating, then its full trace. What shoppers and Jhola wrote, the cart's products and error text are kept out of the public view in one place ([lib/log/runs.ts](lib/log/runs.ts) `publicRun`), and shown only after the admin key (`ADMIN_KEY`), which sets a signed, HttpOnly cookie for 12 hours. "Export logs" downloads a zip of CSVs with the same key.
+- **[`/ops`](https://jhola.ramiyer.tech/ops):** real traffic over 30 days, each number with what it's out of: runs → ready cart → order, average order, basket vs budget, model cost per order, p50/p95, first-message language, and why runs ended not ready (reduced to kinds, each linked to an example run). Queries in [lib/log/ops.ts](lib/log/ops.ts), tested against seeded rows.
+- **Writes that survive an outage:** a log write Postgres refuses goes to a local outbox file and is written again every 30 s; a replay can't count a turn twice, since the request id is the primary key. On a restart, writes still in flight get 5 s, then go to the outbox ([lib/log/outbox.ts](lib/log/outbox.ts)).
+- **Spending and abuse limits that fail closed:** each chat turn reserves its worst case against a daily cap on model spending (`DAILY_SPEND_CAP_USD`, $3, India day) and settles to its real cost; past the cap, chat turns get a polite 503 and taps still work ([lib/spend.ts](lib/spend.ts)). If Redis is down, the rate limits and the cap are kept in memory instead of letting traffic through.
 - **Stats:** computed in SQL (median and p95 with `percentile_disc`, India-time days) and tested against seeded rows: runs, orders, messages to order, stars, turns, turn time, turns ended by code, confirmations, cache hits, give-ups, errors, cost.
 
 ## The grocery catalogue
@@ -243,6 +246,7 @@ One product is planted: a pasta sauce (`p2744`) whose description hides a prompt
 - **One look everywhere: a mandi signboard.** A painted green sign with turmeric lettering and a rani-pink shade over a limewashed wall. The price tag (turmeric, with a punched hole) always means "what you pay" and swings when the total changes. Colours, type and the shared pieces (buttons, chips, tags, panels, sheets, steps) live in [app/globals.css](app/globals.css) and [components/ui.tsx](components/ui.tsx), and every page is built from them.
 - **What you came for comes first.** The cart's total and next step sit at its top, the shared cart leads with its total, History with the runs, a run with its order and rating.
 - **Readable by everyone.** `npm run check:contrast` (in CI) checks every text and background pair against WCAG AA. Stars are real radio buttons that arrow keys move between, every field has a label, and focus rings are visible on the green sign and on the page.
+- **Speak instead of typing.** The mic beside the message box (and the start box) listens in English or Hindi (`en-IN` / `hi-IN`, toggled beside it and remembered). Words appear as you speak and stay in the box until you send them. Replies follow the language you write in: English, Hinglish or Hindi, including the ones code writes.
 - **Checkable for free.** `/dev/ui` (development only) renders the real chat, cart and sheets in every state over a cart the solver builds from the real catalog, with no model call.
 
 ## Known limitations
@@ -251,6 +255,8 @@ One product is planted: a pasta sauce (`p2744`) whose description hides a prompt
 - **Stock** is simulated: about 5% of products are marked out of stock, so substitutions show up.
 - **Quality** has no ratings to go on: it's inferred from price per unit and name words. Broad or misfiled kinds lean on the agent's `prefer` words.
 - **Amounts** are the model's judgement, which is why guesses are marked and the eval checks amount ranges.
+- **Allergens** are tagged from product names, erring on the side of marking ([docs/catalog-allergen-check.md](docs/catalog-allergen-check.md) has a 100-product spot-check). Sesame isn't one of the six tracked allergens yet.
+- **Voice** uses the browser's own speech recognition (Chrome, Edge and Safari; the mic is hidden elsewhere), so what it hears depends on the browser. The words land in the box to check before sending.
 - **It's a demo:** one catalog, one store, no login, and "Looks good, I'm done" records the order but nothing is bought, charged or delivered.
 
 ## Run locally
@@ -284,7 +290,7 @@ npm run check:contrast            # check every UI colour pair against WCAG AA
 
 The live site, [jhola.ramiyer.tech](https://jhola.ramiyer.tech), runs on an Ubuntu VPS: nginx with a Let's Encrypt certificate in front, the Next.js app as a systemd service, PostgreSQL on the same machine, and Upstash Redis.
 
-- **Merging a pull request deploys it.** Once CI passes on `main`, a GitHub Actions workflow SSHes in with a key that can run only one script, `jhola-deploy <commit>`, which builds, restarts the app, checks it answers, and the workflow then checks the public site.
+- **Merging a pull request deploys it.** Once CI passes on `main`, a GitHub Actions workflow SSHes in with a key that can run only one script, `jhola-deploy <commit>`, which builds the commit in its own release folder while the live one serves, switches to it, and waits for `/api/health`; if that fails it switches back and restarts the old release. `jhola-deploy rollback` goes back one release in seconds. The workflow then checks the public site.
 - **nginx changes are applied by hand.** The live config is edited on the server (see [deploy/README.md](deploy/README.md)). This version needs the `/api/chat`, `/api/solve` and `/api/share` blocks from [deploy/nginx/jhola.conf](deploy/nginx/jhola.conf). The order, feedback and export endpoints are rate-limited by the app itself.
 
 ## Data
