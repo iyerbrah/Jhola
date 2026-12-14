@@ -29,14 +29,18 @@ export function Composer({ busy, onSend, chips, mode, inputRef, peek, autoFocus 
   const [text, setText] = useState("");
   const voice = useVoice(setText);
   const dock = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
 
+  // Phones: the page keeps its end clear of the pinned dock (globals.css pads the body by --dock-h).
   useEffect(() => {
     const el = dock.current;
+    const root = document.documentElement;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    const ro = new ResizeObserver(() => root.style.setProperty("--dock-h", `${el.offsetHeight + 8}px`));
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--dock-h");
+    };
   }, []);
 
   const go = (s: string) => {
@@ -52,8 +56,6 @@ export function Composer({ busy, onSend, chips, mode, inputRef, peek, autoFocus 
 
   return (
     <>
-      {/* Phones: keeps the end of the page clear of the pinned dock. */}
-      <div aria-hidden className="lg:hidden" style={{ height: height ? height + 8 : 0 }} />
       <div ref={dock} className={`dock-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall/95 px-4 pt-2 backdrop-blur ${desktop} lg:bottom-0 lg:pb-4`}>
         {peek}
         {chips.length > 0 && !busy && (
@@ -73,7 +75,7 @@ export function Composer({ busy, onSend, chips, mode, inputRef, peek, autoFocus 
           </div>
         )}
         <form
-          className={`${PANEL} flex items-end gap-1.5 p-1.5 focus-within:border-rani`}
+          className={`${PANEL} flex items-end gap-1.5 p-1.5 focus-within:border-rani ${mode === "start" ? "flex-wrap sm:flex-nowrap" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             go(text);
@@ -98,9 +100,12 @@ export function Composer({ busy, onSend, chips, mode, inputRef, peek, autoFocus 
               }
             }}
             placeholder={placeholder}
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none sm:text-lg"
+            className={`max-h-32 min-h-11 min-w-0 flex-1 resize-none ${mode === "start" ? "basis-full sm:basis-auto" : ""} bg-transparent px-2.5 py-2.5 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none sm:text-lg`}
           />
-          <SpeakToggle className="hidden sm:inline-flex" />
+          {mode === "start" && <span className="flex-1 sm:hidden" />}
+          <span className="hidden sm:contents">
+            <SpeakToggle />
+          </span>
           <MicButton voice={voice} text={text} disabled={busy} />
           {mode === "start" ? (
             <button type="submit" disabled={busy || text.trim().length < 3} className={button("buy", "min-h-11 shrink-0 px-3.5 py-2 sm:px-4")}>

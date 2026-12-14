@@ -297,7 +297,12 @@ dialog::backdrop {
   }
 }
 
-/* Thumb-reach dock on phones: clears the home indicator. */
+/* Thumb-reach dock on phones: clears the home indicator, and the page ends clear of it (--dock-h, set by the composer). */
+@media (max-width: 1023.98px) {
+  body {
+    padding-bottom: var(--dock-h, 0px);
+  }
+}
 .dock-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }

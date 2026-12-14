@@ -102,7 +102,7 @@ export function HoodSwitch() {
         <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />
       </svg>
       <span aria-hidden className={`relative h-6 w-10 rounded-full border-2 transition-colors ${on ? "border-turmeric bg-turmeric" : "border-on-sign-soft bg-transparent"}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full transition-transform ${on ? "translate-x-[18px] bg-sign-deep" : "translate-x-0.5 bg-on-sign-soft"}`} />
+        <span className={`absolute left-0 top-0.5 h-4 w-4 rounded-full transition-transform ${on ? "translate-x-[18px] bg-sign-deep" : "translate-x-0.5 bg-on-sign-soft"}`} />
       </span>
     </button>
   );
