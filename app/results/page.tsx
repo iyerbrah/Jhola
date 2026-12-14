@@ -87,6 +87,9 @@ const GROUP: Record<string, string> = {
   safety: "Prompt injection",
   confirm: "Big changes wait for a yes",
   rare: "Typos, Hinglish, brands, odd requests",
+  spoken: "Spoken input (speech-to-text)",
+  language: "Hinglish and Hindi replies",
+  breadth: "Spices, home essentials, skincare",
   edge: "Edge cases",
 };
 
