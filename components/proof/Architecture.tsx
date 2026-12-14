@@ -1,6 +1,6 @@
 /**
  * How a message becomes a cart, as one inline SVG: the shopper at the top, the cart and reply at the bottom,
- * and the one box that is a model call marked apart from the boxes that are plain code. Drawn on a 360-wide
+ * and the one box that is a model call marked apart from the boxes that are plain code. Drawn on a 372-wide
  * grid so it reads at phone width without scaling the text down. Colours are theme tokens (fill-paper,
  * stroke-sign, …), so it follows light and dark mode. The side systems (evals, the run log, the group cart)
  * sit beside it as plain cards.
@@ -19,8 +19,8 @@ const NODES: Node[] = [
   { title: "Cart + reply", sub: ["Every price and pack from code", "Clean turns: code writes the reply"], kind: "you" },
 ];
 
-const W = 360;
-const X = 30;
+const W = 372;
+const X = 38;
 const BW = 282;
 const BH = 66;
 const GAP = 24;
@@ -75,14 +75,14 @@ export function ArchitectureDiagram({ className = "" }: { className?: string }) 
       ))}
 
       {/* Checks report back to the agent, which acts again until they pass */}
-      <path d={`M ${X + BW} ${checks} H ${W - 10} V ${agent} H ${X + BW + 4}`} fill="none" className="stroke-rani" strokeWidth={2} strokeDasharray="5 4" markerEnd="url(#arch-arrow-rani)" />
-      <text transform={`translate(${W - 4} ${(agent + checks) / 2}) rotate(90)`} textAnchor="middle" className="fill-rani text-[11px] font-semibold">
+      <path d={`M ${X + BW} ${checks} H ${W - 14} V ${agent} H ${X + BW + 4}`} fill="none" className="stroke-rani" strokeWidth={2} strokeDasharray="5 4" markerEnd="url(#arch-arrow-rani)" />
+      <text transform={`translate(${W - 6} ${(agent + checks) / 2}) rotate(90)`} textAnchor="middle" className="fill-rani text-[11px] font-semibold">
         cart + checks, until they pass
       </text>
 
       {/* Taps skip the model */}
-      <path d={`M ${X} ${api} H 10 V ${solver} H ${X - 4}`} fill="none" className="stroke-sign" strokeWidth={2} strokeDasharray="2 4" markerEnd="url(#arch-arrow)" />
-      <text transform={`translate(6 ${(api + solver) / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-soft text-[11px] font-semibold">
+      <path d={`M ${X} ${api} H 16 V ${solver} H ${X - 4}`} fill="none" className="stroke-sign" strokeWidth={2} strokeDasharray="2 4" markerEnd="url(#arch-arrow)" />
+      <text transform={`translate(9 ${(api + solver) / 2}) rotate(-90)`} textAnchor="middle" className="fill-ink-soft text-[11px] font-semibold">
         taps: no model call
       </text>
 

@@ -5,6 +5,7 @@ import { SignHeadline, SiteHeader } from "@/components/SiteHeader";
 import { button, H2, Steps } from "@/components/ui";
 import { Architecture } from "@/components/proof/Architecture";
 import { EvalTable } from "@/components/proof/EvalTable";
+import { Replay } from "@/components/proof/Replay";
 import { catalog } from "@/lib/catalog";
 
 export const dynamic = "force-static";
@@ -72,6 +73,14 @@ export default function HowItWorks() {
             <p className="mt-3 max-w-md leading-relaxed text-ink-soft">One message in, one cart out. Nothing is bought or charged: it&apos;s a demo.</p>
           </div>
           <Steps steps={SHOPPER} compact />
+        </section>
+
+        <section aria-labelledby="watch" className="mt-16">
+          <h2 id="watch" className={H2}>
+            Watch it work
+          </h2>
+          <p className="mt-3 max-w-2xl leading-relaxed text-ink-soft">A real run from the eval, replayed step by step: a Hinglish request in, a cart and a Hinglish reply out.</p>
+          <Replay className="mt-6" />
         </section>
 
         <section aria-labelledby="arch" className="mt-16">
