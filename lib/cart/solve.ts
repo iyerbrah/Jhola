@@ -246,6 +246,83 @@ function peopleFor(brief: Brief): number {
   return brief.people ?? DEFAULT_PEOPLE;
 }
 
+/** A child eats about half what an adult does: food amounts count each kid as this much of a person. */
+export const KID_SHARE = 0.5;
+
+/**
+ * How many people a per-person amount is multiplied by. Everyone counts for non-food (a toothbrush each);
+ * for food, the brief's kids count as KID_SHARE each ("12 kids and 6 adults" eat like 12 people).
+ */
+export function headcount(brief: Pick<Brief, "people" | "kids">, food: boolean): number {
+  const people = brief.people ?? DEFAULT_PEOPLE;
+  const kids = Math.min(people, Math.max(0, brief.kids ?? 0));
+  return food && kids > 0 ? people - kids * (1 - KID_SHARE) : people;
+}
+
+// ---------- Brands ----------
+
+/** "Lay's" -> "lays", "Coca-Cola" -> "coca cola": brand words as a shopper types them. */
+export const normBrand = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** What shoppers call a brand -> the brand on the pack. */
+const BRAND_ALIASES: Record<string, string> = {
+  coke: "coca cola",
+  cocacola: "coca cola",
+  "thumbs up": "thums up",
+  thumsup: "thums up",
+  "seven up": "7up",
+  "7 up": "7up",
+  dew: "mountain dew",
+};
+
+const hasWords = (text: string, words: string) => ` ${text} `.includes(` ${words} `) || text.replace(/ /g, "") === words.replace(/ /g, "");
+
+/**
+ * Is this product of the brand the shopper named? By its brand ("coke" is Coca-Cola), its name ("Dairy Milk")
+ * or its own brand words in the catalogue (each product carries only its own brand's shopper words).
+ */
+export function brandMatches(p: Pick<Product, "brand" | "name" | "search_terms">, brand: string): boolean {
+  const b = normBrand(brand);
+  if (!b) return false;
+  const pb = normBrand(p.brand);
+  const alias = BRAND_ALIASES[b];
+  return hasWords(pb, b) || (alias != null && hasWords(pb, alias)) || hasWords(normBrand(p.name), b) || (p.search_terms ?? []).some((t) => normBrand(t) === b);
+}
+
+/**
+ * The brand a need asks for: its own brand field, or a brand its label names ("Coke", "Maggi noodles") when
+ * that brand is in the kind and isn't the whole kind. Generic words ("cold drink", "potato chips") never count.
+ */
+export function needBrand(need: Pick<Need, "brand" | "label" | "prefer">, pool: Product[]): string | null {
+  if (need.brand) return need.brand;
+  const words = normBrand(`${need.label}`).split(" ").filter(Boolean);
+  const brands = new Set(pool.map((p) => normBrand(p.brand)));
+  for (let n = 3; n >= 1; n--) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const w = words.slice(i, i + n).join(" ");
+      if (w.length < 3) continue;
+      const named = brands.has(w) || brands.has(w.replace(/ /g, "")) || (BRAND_ALIASES[w] != null && brands.has(BRAND_ALIASES[w]));
+      if (!named) continue;
+      const mine = pool.filter((p) => brandMatches(p, w)).length;
+      if (mine > 0 && mine < pool.length) return w;
+    }
+  }
+  return null;
+}
+
+/** Why a product can't fill this need: the brief's limits, then the need's own diet (a group member's). */
+export function blockedForNeed(p: Product, brief: Brief, need: Pick<Need, "diet">): string | null {
+  const b = blockedBy(p, brief);
+  if (b) return b;
+  if (need.diet && !fitsDiet(p, need.diet)) return "diet";
+  return null;
+}
+
 /** Packs of p that cover `amount` (in the need's unit), or null if it takes more than MAX_PACKS. */
 function packsFor(need: Need, amount: number, p: Product): number | null {
   const inUnit = amountInUnit(need.unit, amount, p);
@@ -271,7 +348,9 @@ function kindProducts(need: Need, products: Product[]): Product[] {
 type Blocked = { unmet: UnmetReason; detail: string } | { skip: string };
 
 function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<string, string>, choices: Record<string, string>, ctx: SolveContext): NeedPlan | Blocked {
-  const amount = need.amount * (need.per_person ? peopleFor(brief) : 1);
+  const kindProduct = need.per_person && (brief.kids ?? 0) > 0 ? ctx.products.find((p) => p.sub_category === need.kind) : undefined;
+  const food = kindProduct ? isFood(kindProduct) : (brief.kids ?? 0) > 0;
+  const amount = need.amount * (need.per_person ? headcount(brief, food) : 1);
   const pin = pins.get(need.id) ?? null;
   const warnings: string[] = [];
   const target = QUALITY_TARGET[brief.quality];
@@ -279,18 +358,22 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
   const previous = new Set(Object.entries(picks).filter(([k]) => k === need.id || k.startsWith(`${need.id}#`)).map(([, v]) => v));
 
   let pool: Product[];
+  /** The named brand's products when every one of them is sold out: the line notes the stand-in. */
+  let brandOut: Product[] = [];
+  let brand: string | null = null;
   if (pin) {
     const p = ctx.index.get(pin.product_id);
     if (!p) return { unmet: "unknown_kind", detail: `your pick ${pin.product_id} isn't in the catalog` };
-    const blocked = blockedBy(p, brief);
-    if (blocked) return { unmet: "pin_breaks_rule", detail: `your pick ${p.name} breaks "${blocked === "diet" ? brief.diet : blocked}"` };
+    const blocked = blockedForNeed(p, brief, need);
+    if (blocked) return { unmet: "pin_breaks_rule", detail: `your pick ${p.name} breaks "${blocked === "diet" ? (brief.diet && !fitsDiet(p, brief.diet) ? brief.diet : need.diet) : blocked}"` };
     // A pinned product that went out of stock falls back to its closest twins, and says so.
-    pool = p.in_stock ? [p] : [p, ...ctx.products.filter((x) => x.in_stock && x.id !== p.id && isSameKind(p, x) && keepsIntent(p, x) && !blockedBy(x, brief))];
+    pool = p.in_stock ? [p] : [p, ...ctx.products.filter((x) => x.in_stock && x.id !== p.id && isSameKind(p, x) && keepsIntent(p, x) && !blockedForNeed(x, brief, need))];
   } else {
     const all = kindProducts(need, ctx.products);
     if (!all.length) return { unmet: "unknown_kind", detail: `the store has nothing that counts as ${need.kind.replace(/_/g, " ")}` };
-    const fitDiet = all.filter((p) => !brief.diet || fitsDiet(p, brief.diet));
-    if (!fitDiet.length) return { unmet: "none_fit_diet", detail: `nothing ${need.label.toLowerCase()} fits ${brief.diet}` };
+    // The brief's diet, and a group member's own diet for their needs only: both hard.
+    const fitDiet = all.filter((p) => (!brief.diet || fitsDiet(p, brief.diet)) && (!need.diet || fitsDiet(p, need.diet)));
+    if (!fitDiet.length) return { unmet: "none_fit_diet", detail: `nothing ${need.label.toLowerCase()} fits ${need.diet && all.some((p) => !brief.diet || fitsDiet(p, brief.diet)) ? need.diet : brief.diet}` };
     const noAvoided = fitDiet.filter((p) => !avoidedBy(p, brief));
     if (!noAvoided.length) return { skip: avoidLabel(avoidedBy(fitDiet[0], brief)!) };
     pool = noAvoided.filter((p) => !brief.rules.some((r) => excludedBy(p, r)));
@@ -299,6 +382,19 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
       // not a failure. Name the rule that rules out the most of the kind.
       const rule = [...brief.rules].sort((a, b) => noAvoided.filter((p) => excludedBy(p, b)).length - noAvoided.filter((p) => excludedBy(p, a)).length)[0];
       return { skip: rule.label };
+    }
+    // A brand the shopper named ("coke", "thums up", "maggi") is a hard pick within the kind whenever the
+    // store has it in stock (after diet and rules, which always come first). Sold out or not stocked: the
+    // closest product stands in, and the line says so.
+    const named = needBrand(need, pool);
+    brand = named;
+    if (named) {
+      const mine = pool.filter((p) => brandMatches(p, named));
+      if (mine.some((p) => p.in_stock)) pool = mine;
+      else if (mine.length) {
+        brandOut = mine;
+        warnings.push(`${cap(named)} is out of stock, so this is the closest`);
+      } else warnings.push(`The store has no ${cap(named)}, so this is the closest`);
     }
     // Preference words narrow the kind first ("fresh cream" within cream, "organic" within bananas), across
     // every unit the kind is sold in: an organic banana sold by the piece still counts for a need in grams.
@@ -328,10 +424,13 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
     return n == null ? [] : [p.price * n];
   });
   const minCost = Math.max(1, Math.min(...covering, Infinity));
+  // With a brand named, the brand's own words in the label ("Coke") say nothing about which of its products:
+  // they'd favour "Diet Coke" over plain Coca-Cola. Score the rest of the label only.
+  const label = brand ? ` ${normBrand(need.label)} `.replace(` ${normBrand(brand)} `, " ").trim() : need.label;
   const util = (p: Product, packs: number) => {
     // Quality decides among products of the same thing. A special variant's price per gram (peeled
     // sambar onions, a pink salt grinder) says less about quality, so its fit counts for less.
-    const plain = plainness(p, `${need.label} ${need.prefer ?? ""}`);
+    const plain = plainness(p, `${label} ${need.prefer ?? ""}`);
     const fit = (1 - Math.abs(qualityScore(p, ctx.products) - target)) * (0.5 + 0.5 * plain);
     const bought = packs * p.pack_size;
     // Buying 16× what's needed is worse than 2×, but not without limit, and a ₹26 kilo of onions is no waste.
@@ -350,7 +449,7 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
       W_WASTE * waste -
       W_COST[brief.quality] * pricier +
       W_PREFER * preferScore(p, need.prefer) +
-      W_LABEL * preferScore(p, need.label) +
+      W_LABEL * preferScore(p, label) +
       W_BRIEF_PREFER * briefPreferScore(p, brief) +
       W_TYPICAL * typicality(p, ctx.products) +
       W_PLAIN * plain -
@@ -381,7 +480,10 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
   ranked.sort(byUtil);
 
   const best = [...ranked].sort((a, b) => b.base - a.base || a.p.price - b.p.price || a.p.id.localeCompare(b.p.id))[0];
-  const wanted: Opt = { choices: [{ p: best.p, packs: best.packs }], cost: best.p.price * best.packs, util: best.base };
+  // A named brand that is sold out is what the shopper wanted: the pick is its stand-in.
+  const brandWanted = brandOut.length ? [...ranked].filter((r) => brandOut.includes(r.p)).sort((a, b) => b.base - a.base || a.p.price - b.p.price)[0] : undefined;
+  const wantedR = brandWanted ?? best;
+  const wanted: Opt = { choices: [{ p: wantedR.p, packs: wantedR.packs }], cost: wantedR.p.price * wantedR.packs, util: wantedR.base };
   // If the best product is out of stock, in-stock products closest to it get a bonus: the substitute is its twin.
   // (Not for "N different products": there's no one product to stand in for.)
   const twinBonus = (p: Product) => {
@@ -656,6 +758,7 @@ export function solve(session: Session, ctx: SolveContext): Cart {
         warnings,
         flagged: [c.p.name, c.p.brand, c.p.description ?? ""].some((t) => detectInjection(t).suspicious),
         uncertain,
+        ...(pl.need.for ? { for: pl.need.for } : {}),
       });
     }
   };

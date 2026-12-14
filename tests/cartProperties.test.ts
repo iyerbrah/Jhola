@@ -5,7 +5,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { catalog, catalogIndex } from "@/lib/catalog";
-import { blockedBy, picksOf, solve } from "@/lib/cart/solve";
+import { blockedBy, brandMatches, picksOf, solve } from "@/lib/cart/solve";
+import { fitsDiet } from "@/lib/requirements";
 import { review } from "@/lib/cart/review";
 import { cartTotal, QUALITIES, type Need, type Session } from "@/lib/cart/types";
 import { DIETS } from "@/lib/requirements";
@@ -107,6 +108,36 @@ describe("solver invariants (random sessions, real catalog)", () => {
         expect(cart.lines.some((x) => x.need_id === l.need_id && x.product.id === l.product.id && x.pinned)).toBe(true);
       }),
       { numRuns: 500 },
+    );
+  });
+  it("a need's own diet (a group member's) is hard for that need, with brands and kids in play", () => {
+    const memberNeed = fc
+      .tuple(needArb, fc.option(fc.constantFrom(...DIETS), { nil: null }), fc.option(fc.constantFrom("coke", "thums up", "maggi", "lays", "amul", "cadbury"), { nil: null }))
+      .map(([n, diet, brand]) => ({ ...n, diet, brand, for: diet ? "Priya" : null }));
+    fc.assert(
+      fc.property(sessionArb, fc.array(memberNeed, { minLength: 1, maxLength: 6 }), fc.option(fc.integer({ min: 0, max: 12 }), { nil: null }), (s, extra, kids) => {
+        const session: Session = { ...s, brief: { ...s.brief, kids }, needs: [...s.needs, ...extra.map((n, i) => ({ ...n, id: `m${i}` }))] };
+        const cart = solve(session, ctx);
+        const ids = cart.lines.map((l) => l.product.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const l of cart.lines) {
+          const p = catalogIndex.get(l.product.id)!;
+          expect(p.in_stock).toBe(true);
+          expect(blockedBy(p, session.brief)).toBeNull();
+          for (const id of [l.need_id, ...l.also_for]) {
+            const n = session.needs.find((x) => x.id === id)!;
+            if (n.diet && !l.pinned) expect(fitsDiet(p, n.diet)).toBe(true);
+            // A named brand is kept whenever an in-stock product of it fits this need's kind, diet and rules.
+            if (n.brand && id === l.need_id && n.kind === p.sub_category && !n.count) {
+              const stocked = catalog.some((x) => x.in_stock && x.sub_category === n.kind && brandMatches(x, n.brand!) && !blockedBy(x, session.brief) && (!n.diet || fitsDiet(x, n.diet)) && (!n.prefer));
+              if (stocked && l.substitution == null) expect(brandMatches(p, n.brand)).toBe(true);
+            }
+          }
+        }
+        expect(cart.total).toBe(cartTotal(cart.lines));
+        if (session.brief.budget_inr != null && cart.floor_inr <= session.brief.budget_inr) expect(cart.total).toBeLessThanOrEqual(session.brief.budget_inr);
+      }),
+      { numRuns: 300 },
     );
   });
 });
