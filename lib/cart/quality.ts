@@ -94,7 +94,8 @@ export function typicality(p: Product, products: Product[]): number {
       // The kind's own words and its shopper words are typical too: in an umbrella kind (pulses, biscuits,
       // soft drinks) names share little, but "Toor Dal" in pulses or "Cola" in soft drinks is no oddity.
       const kindWords = new Set(
-        [ps[0].sub_category.replace(/_/g, " "), ...(ps[0].search_terms ?? [])].flatMap((t) => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(singular)),
+        // Every product's shopper words: brand words ("coke", "maggi") sit on their own brand's products only.
+        [ps[0].sub_category.replace(/_/g, " "), ...new Set(ps.flatMap((x) => x.search_terms ?? []))].flatMap((t) => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(singular)),
       );
       for (const x of ps) {
         const best = Math.max(0, ...[...nameWords(x)].map((w) => df.get(w) ?? 0));
