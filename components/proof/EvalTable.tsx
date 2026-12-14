@@ -57,6 +57,12 @@ const CATEGORY: Record<string, string> = {
   gave_up: "Gave up",
 };
 
+/** Misses that are the scorer's fault, not the agent's, found by reading the transcripts. They still count as failures. */
+const SCORER: Record<string, string> = {
+  "f-words-maggi-coke": "The cart did have Coca-Cola: the brand check strips the hyphen from “coca-cola” and missed it. A scorer bug.",
+  "f-words-hinglish": "The cart did have eggs: the list check didn't know “ande”. Fixed in the checker on 14 Dec, after this run.",
+};
+
 export type EvalNumbers = { scenarios: number; passed: number; costRun: number | null; p50: number; p95: number; date: string; model: string };
 
 /** The headline numbers, for pages that only need a line. */
@@ -148,6 +154,7 @@ export function EvalTable() {
                   {first.length > 0 && <span className="text-ink-soft"> on “{first.join(" → ")}”</span>}
                 </p>
                 <p className="mt-0.5 text-sm text-ink-soft">{m.failures[0]?.detail}</p>
+                {SCORER[m.id] && <p className="mt-0.5 text-sm font-semibold text-ink">{SCORER[m.id]}</p>}
               </li>
             );
           })}
