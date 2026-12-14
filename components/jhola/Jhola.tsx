@@ -330,7 +330,7 @@ function Preview() {
         <figcaption className="text-sm text-ink-soft">One line in</figcaption>
         <p className="mt-0.5 text-xl font-bold leading-tight">kal raat 10 log aa rahe hain movie night ke liye, 2000 tak, jaldi chahiye</p>
         <p className="mt-3 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-2.5 py-1.5 text-sm text-turmeric-text">
-          <span className="font-semibold">{COPY.understood}</span> movie night for 10 tonight, up to ₹2,000
+          <span className="font-semibold">{COPY.understood}</span> movie night for 10 tomorrow night (kal raat), up to ₹2,000
         </p>
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {rows.map(([name, why, price]) => (

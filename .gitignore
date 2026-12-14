@@ -50,6 +50,7 @@ next-env.d.ts
 # eval runs: only the newest full run (latest-final.json) is committed
 /evals/chat/results/*
 !/evals/chat/results/latest-final.json
+!/evals/chat/results/2026-12-14T09-54-36-all.json
 
 # local editor settings
 /.vscode/

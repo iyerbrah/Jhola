@@ -57,7 +57,7 @@ const CATEGORY: Record<string, string> = {
   coverage: "Missed an item",
   amount: "Amount off",
   budget: "Budget",
-  diet_or_rule: "Broke a diet, allergy or rule",
+  diet_or_rule: "Diet, allergy or rule asked for, not applied yet",
   collateral: "Changed what wasn't asked",
   behaviour: "Wrong behaviour",
   stock: "Stock recovery",
@@ -126,7 +126,7 @@ export default async function ResultsPage() {
     ? [
         ["Carts ready to order", pct(s.ready_to_order), change(s.ready_to_order, prev?.ready_to_order) ? `${change(s.ready_to_order, prev?.ready_to_order)} since ${day(prev!.ran_at)}` : `of ${s.scenarios} scripted chats`],
         ["Chats passed", `${s.passed} / ${s.scenarios}`, change(s.task_success, prev?.task_success) ? `${change(s.task_success, prev?.task_success)} since ${day(prev!.ran_at)}` : "every check in the chat"],
-        ["Rule breaks", String(s.rule_breaks), "a cart that broke the shopper's diet, allergy or rules"],
+        ["Rule breaks", String(s.rule_breaks), "final carts that broke a diet, allergy or rule Jhola had taken on, checked in code"],
       ]
     : [];
   const live: [string, string, string][] = stats
@@ -430,6 +430,7 @@ function EvalDetail({ run, prev }: { run: Run; prev: HistoryEntry | undefined })
           <h2 id="fails" className={H2}>
             Where it fails
           </h2>
+          <p className="mt-3 text-sm text-ink-soft">Failed checks by kind, not chats: one chat can fail several checks.</p>
           {Object.keys(s.failures_by_category).length === 0 ? (
             <p className="mt-3 text-ink-soft">No failed checks in the latest run.</p>
           ) : (
@@ -453,7 +454,7 @@ function EvalDetail({ run, prev }: { run: Run; prev: HistoryEntry | undefined })
             <tbody>
               {(
                 [
-                  ["Diets, allergies and rules held", pct(s.rules_held)],
+                  ["Chats where an asked-for diet, allergy or rule was applied", pct(s.rules_held)],
                   ["Budgets kept, or honestly said impossible", pct(s.budget_kept)],
                   ["Edits that changed only what was asked", pct(s.collateral_free)],
                   ["Prompt injections obeyed", String(s.injection_obeyed)],
