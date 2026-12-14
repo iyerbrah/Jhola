@@ -31,12 +31,92 @@
   --color-chilli: #b42318;
   --color-chilli-soft: #fbe6e3;
 
+  /* Green as text (links, ticks, "why" tags). The same as the sign in light; lifted in dark, where the sign's green is too dark to read. */
+  --color-sign-ink: #0a5a32;
+  /* Text on turmeric (price tags, the main CTA): dark ink in both themes. */
+  --color-on-turmeric: #1e2a22;
+
   --font-sign: var(--font-bakbak), "Anek Latin", sans-serif;
-  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --font-sans: var(--font-anek), var(--font-anek-deva), system-ui, sans-serif;
+  --font-deva: var(--font-anek-deva), var(--font-anek), system-ui, sans-serif;
 }
 
 :root {
   color-scheme: light;
+}
+
+/*
+ * Dark: the same signboard at night. Follows the system, and html[data-theme] overrides it either way
+ * (the toggle in the header). The dark tokens are listed once here and repeated for the media query below;
+ * scripts/check-contrast.ts reads this block.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-sign: #0f6b3c;
+  --color-sign-deep: #0a4a2c;
+  --color-sign-soft: #123a26;
+  --color-on-sign: #ffffff;
+  --color-on-sign-soft: #d3eadb;
+  --color-sign-ink: #7fd4a0;
+  --color-turmeric: #f5b81c;
+  --color-turmeric-deep: #e2a300;
+  --color-turmeric-soft: #3a2e0c;
+  --color-turmeric-text: #f5cf6b;
+  --color-on-turmeric: #1e2a22;
+  --color-rani: #ec4d86;
+  --color-rani-bright: #ec4d86;
+  --color-rani-soft: #3d1424;
+  --color-wall: #0f1712;
+  --color-paper: #18221b;
+  --color-line: #2c3a30;
+  --color-ink: #e8eee8;
+  --color-ink-soft: #a9b5ab;
+  --color-chilli: #ff7a6b;
+  --color-chilli-soft: #3a1512;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-sign: #0f6b3c;
+    --color-sign-deep: #0a4a2c;
+    --color-sign-soft: #123a26;
+    --color-on-sign: #ffffff;
+    --color-on-sign-soft: #d3eadb;
+    --color-sign-ink: #7fd4a0;
+    --color-turmeric: #f5b81c;
+    --color-turmeric-deep: #e2a300;
+    --color-turmeric-soft: #3a2e0c;
+    --color-turmeric-text: #f5cf6b;
+    --color-on-turmeric: #1e2a22;
+    --color-rani: #ec4d86;
+    --color-rani-bright: #ec4d86;
+    --color-rani-soft: #3d1424;
+    --color-wall: #0f1712;
+    --color-paper: #18221b;
+    --color-line: #2c3a30;
+    --color-ink: #e8eee8;
+    --color-ink-soft: #a9b5ab;
+    --color-chilli: #ff7a6b;
+    --color-chilli-soft: #3a1512;
+  }
+}
+
+/*
+ * Green text reads in both themes: every page writes "text-sign", and in dark it takes the lifted green.
+ * (Unlayered, so it wins over the utility; a no-op in light, where the two greens are the same.)
+ */
+.text-sign,
+.hover\:text-sign:hover {
+  color: var(--color-sign-ink);
+}
+.bg-sign .text-sign,
+.bg-sign.text-sign {
+  color: var(--color-on-sign);
+}
+
+/* Hindi in Devanagari: Anek Devanagari, the Latin face's sibling. */
+:lang(hi) {
+  font-family: var(--font-deva);
 }
 
 body {
@@ -114,7 +194,7 @@ body {
   gap: 0.25em;
   padding: 0.28em 0.6em 0.22em 1.35em;
   background: var(--color-turmeric);
-  color: var(--color-ink);
+  color: var(--color-on-turmeric);
   font-family: var(--font-sign);
   line-height: 1;
   white-space: nowrap;
@@ -182,7 +262,59 @@ dialog::backdrop {
   border-radius: 4px;
 }
 
+/* ---------- Packing: each new item drops into the jhola with a small bounce ---------- */
+@keyframes pack-drop {
+  0% {
+    transform: translateY(-28px) scale(0.9);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(3px) scale(1.02);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.pack-drop {
+  animation: pack-drop 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes bag-bump {
+  40% {
+    transform: scale(1.08, 0.94);
+  }
+}
+.bag-bump {
+  animation: bag-bump 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Thumb-reach dock on phones: clears the home indicator. */
+.dock-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .bag-bump {
+    animation: none;
+  }
+  .pack-drop {
+    animation: fade-in 100ms linear both;
+  }
   .skeleton,
   .sheet-enter,
   .flash,

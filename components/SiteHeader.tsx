@@ -1,13 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { COPY } from "@/lib/copy";
+import { HoodLinks, HoodSwitch, ThemeToggle } from "./jhola/HeaderControls";
 
 export type Page = "home" | "results" | "how" | "history";
 
+// The shopper's nav: the shop and how it's built. History and Results join it with the hood up.
 const NAV: { page: Page; href: string; label: string }[] = [
-  { page: "history", href: "/history", label: "History" },
-  { page: "results", href: "/results", label: "Results" },
-  { page: "how", href: "/how-it-works", label: "How it works" },
+  { page: "home", href: "/", label: COPY.nav.shop },
+  { page: "how", href: "/how-it-works", label: COPY.nav.built },
 ];
+
+const navLink = (active: boolean) =>
+  `underline-offset-[6px] hover:text-on-sign ${active ? "text-on-sign underline decoration-turmeric decoration-[3px]" : "text-on-sign-soft hover:underline hover:decoration-on-sign-soft/60"}`;
 
 type Props = {
   /** The page it sits on, marked in the nav. */
@@ -24,7 +29,7 @@ export function SiteHeader({ current, children, onHome }: Props) {
   return (
     <div className="sign-band">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <header className="flex items-center justify-between gap-4 py-4">
+        <header className="flex items-center justify-between gap-3 py-3 sm:gap-4 sm:py-4">
           {onHome ? (
             <button type="button" onClick={onHome} aria-label="Jhola: start a new cart" className="rounded-md">
               {mark}
@@ -34,20 +39,18 @@ export function SiteHeader({ current, children, onHome }: Props) {
               {mark}
             </Link>
           )}
-          <nav aria-label="Site" className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 text-[15px] font-semibold">
-            {NAV.map((n) => (
-              <Link
-                key={n.page}
-                href={n.href}
-                aria-current={current === n.page ? "page" : undefined}
-                className={`underline-offset-[6px] hover:text-on-sign ${
-                  current === n.page ? "text-on-sign underline decoration-turmeric decoration-[3px]" : "text-on-sign-soft hover:underline hover:decoration-on-sign-soft/60"
-                }`}
-              >
-                {n.label}
-              </Link>
-            ))}
-          </nav>
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+            <nav aria-label="Site" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[15px] font-semibold sm:gap-x-5">
+              {NAV.map((n) => (
+                <Link key={n.page} href={n.href} aria-current={current === n.page ? "page" : undefined} className={navLink(current === n.page)}>
+                  {n.label}
+                </Link>
+              ))}
+              <HoodLinks current={current} active={navLink(true)} idle={navLink(false)} />
+            </nav>
+            <HoodSwitch />
+            <ThemeToggle />
+          </div>
         </header>
         {children}
       </div>
