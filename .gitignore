@@ -53,3 +53,6 @@ next-env.d.ts
 
 # local editor settings
 /.vscode/
+
+# sprint status (read by the coordinator, not committed)
+/.sprint/
