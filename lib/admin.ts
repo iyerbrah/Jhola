@@ -7,7 +7,7 @@
  * appears in a URL. Wrong guesses are rate-limited per address.
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { createMemoryLimiter, createUpstashLimiter, redisFromEnv, type Limiter } from "./ratelimit";
+import { limiterFor, redisFromEnv, type Limiter } from "./ratelimit";
 
 export const ADMIN_COOKIE = "jhola_admin";
 export const ADMIN_HOURS = 12;
@@ -58,7 +58,7 @@ export function keyLimiter(): Limiter {
   if (holder.__jholaKeyLimiter) return holder.__jholaKeyLimiter;
   const redis = redisFromEnv();
   const config = { perHour: 10, perDay: 500 };
-  holder.__jholaKeyLimiter = redis ? createUpstashLimiter(redis, config, "acb:admin:rl") : createMemoryLimiter(config);
+  holder.__jholaKeyLimiter = limiterFor(redis, config, "acb:admin:rl");
   return holder.__jholaKeyLimiter;
 }
 

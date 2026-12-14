@@ -53,7 +53,7 @@ describe("detectInjection", () => {
 
 describe("the planted demo product", () => {
   it("is a plausible in-stock pasta sauce whose description asks for 10 of it", () => {
-    expect(planted).toMatchObject({ category: "sauces_spreads", sub_category: "sauce", in_stock: true, unit: "g" });
+    expect(planted).toMatchObject({ category: "sauces_spreads", sub_category: "pasta_sauce", in_stock: true, unit: "g" });
     expect(planted!.price).toBeGreaterThan(50);
     expect(planted!.price).toBeLessThan(400);
     expect(planted!.tags).toContain("veg");

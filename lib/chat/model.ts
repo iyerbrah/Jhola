@@ -51,8 +51,16 @@ export function toOpenAiInput(items: ChatInputItem[]): ResponseInputItem[] {
 
 const tools = () => TOOL_SPECS.map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.parameters as unknown as Record<string, unknown>, strict: true }));
 
-function body(instructions: string, input: ChatInputItem[], effort: Effort) {
+/**
+ * Models that refuse to turn reasoning off ("Reasoning is mandatory for this endpoint"). They get the lowest
+ * effort they accept instead of "none"; found on the first refusal, then remembered for the process.
+ */
+const mustReason = new Set<string>();
+const MANDATORY = /reasoning is mandatory/i;
+
+function body(instructions: string, input: ChatInputItem[], requested: Effort) {
   const model = modelName();
+  const effort: Effort | "minimal" = requested === "none" && mustReason.has(model) ? "minimal" : requested;
   return {
     model,
     instructions,
@@ -74,10 +82,23 @@ function fail(err: unknown, signal: AbortSignal): never {
   throw new LlmError(err instanceof Error ? err.message : String(err), classifyError(err));
 }
 
-/** gpt-5.4-mini (by default) through the Responses API, streamed. LLM_STREAM=0 turns streaming off. */
+/** GPT-6 Luna (by default) through the Responses API, streamed. LLM_STREAM=0 turns streaming off. */
 export const planEffort = (): Effort => (process.env.LLM_CHAT_PLAN_EFFORT === "none" ? "none" : "low");
 export const openAiChatModel: ChatModel = {
-  async next({ instructions, input, signal, onCall, onArgs, effort = "none" }) {
+  async next(args) {
+    try {
+      return await nextStep(args);
+    } catch (err) {
+      const model = modelName();
+      if ((args.effort ?? "none") !== "none" || mustReason.has(model) || !(err instanceof LlmError) || !MANDATORY.test(err.message)) throw err;
+      mustReason.add(model);
+      return nextStep(args);
+    }
+  },
+};
+
+async function nextStep({ instructions, input, signal, onCall, onArgs, effort = "none" }: Parameters<ChatModel["next"]>[0]): Promise<ModelStep> {
+  {
     const stream = process.env.LLM_STREAM !== "0";
     try {
       if (!stream) {
@@ -125,5 +146,5 @@ export const openAiChatModel: ChatModel = {
     } catch (err) {
       fail(err, signal);
     }
-  },
-};
+  }
+}

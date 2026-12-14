@@ -9,6 +9,7 @@
  *
  * Phone numbers and email addresses are masked in every record's text before it's stored (maskPii).
  */
+import { outboxFromEnv, type Outbox } from "./outbox";
 import { catalog, catalogIndex } from "../catalog";
 import { ensureSchema, getSql, type Sql } from "./db";
 import type { CartLineView, OrderRating, OrderRecord, OrderView, RunDetail, RunSummary, StepView, TurnView } from "./runs";
@@ -389,9 +390,9 @@ export function createPgRequestLog(sql: Sql): RequestLog {
     async placeOrder(o) {
       await ensureSchema(sql);
       await sql`
-        insert into orders (id, number, session_id, request_id, visitor, created_at, total, items, lines, failed, messages)
+        insert into orders (id, number, session_id, request_id, visitor, created_at, total, items, lines, failed, messages, budget_inr, reorder)
         values (${o.id}, ${o.number}, ${o.session_id}, ${o.request_id}, ${o.visitor}, ${o.created_at ?? new Date()}, ${o.total}, ${o.items},
-                ${sql.json(o.lines as never)}, ${sql.json(o.failed as never)}, ${o.messages})
+                ${sql.json(o.lines as never)}, ${sql.json(o.failed as never)}, ${o.messages}, ${o.budget_inr ?? null}, ${o.reorder ?? false})
         on conflict (id) do nothing`;
     },
     async rateOrder(r) {
@@ -489,15 +490,63 @@ export function defaultRequestLog(): RequestLog {
 
 let failures = 0;
 let lastReport = 0;
+/** Writes still in flight, so a shutdown can wait for them (or keep them in the outbox). */
+const inFlight = new Map<Promise<void>, RequestRecord>();
 
-/** Saves a record in the background. Failures are counted and reported at most once a minute. */
-export function logInBackground(log: RequestLog, r: RequestRecord): void {
-  log.record(r).catch((err) => {
-    failures++;
-    const now = Date.now();
-    if (now - lastReport < 60_000) return;
-    lastReport = now;
-    console.error(`[request-log] couldn't save ${failures} request(s) in the last minute:`, err instanceof Error ? err.message : err);
-    failures = 0;
-  });
+/**
+ * Saves a record in the background. A write that fails goes to the outbox (when there is one) to be
+ * written again later; failures are reported at most once a minute.
+ */
+export function logInBackground(log: RequestLog, r: RequestRecord, outbox: Outbox | null = defaultOutbox()): void {
+  const p: Promise<void> = log
+    .record(r)
+    .catch(async (err) => {
+      failures++;
+      if (outbox) await outbox.add(r);
+      const now = Date.now();
+      if (now - lastReport < 60_000) return;
+      lastReport = now;
+      console.error(`[request-log] couldn't save ${failures} request(s) in the last minute${outbox ? " (kept in the outbox)" : ""}:`, err instanceof Error ? err.message : err);
+      failures = 0;
+    })
+    .finally(() => inFlight.delete(p));
+  inFlight.set(p, r);
+}
+
+/**
+ * On shutdown (every deploy restarts the service): wait up to `ms` for writes in flight, and put any still
+ * unfinished in the outbox, so a restart loses nothing.
+ */
+export async function flushLogs(ms = 5000, outbox: Outbox | null = defaultOutbox()): Promise<number> {
+  const pending = [...inFlight];
+  if (!pending.length) return 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([Promise.allSettled(pending.map(([p]) => p)), new Promise((res) => (timer = setTimeout(res, ms)))]);
+  clearTimeout(timer);
+  const left = [...inFlight.values()];
+  if (outbox) for (const r of left) await outbox.add(r);
+  return left.length;
+}
+
+const outboxHolder = globalThis as unknown as { __jholaOutbox?: Outbox | null; __jholaOutboxTimer?: boolean };
+
+/** The server's outbox (JHOLA_OUTBOX_DIR), replayed into the database every 30 s and at startup. */
+export function defaultOutbox(): Outbox | null {
+  if (outboxHolder.__jholaOutbox !== undefined) return outboxHolder.__jholaOutbox;
+  const outbox = outboxFromEnv();
+  outboxHolder.__jholaOutbox = outbox;
+  if (outbox && !outboxHolder.__jholaOutboxTimer && getSql()) {
+    outboxHolder.__jholaOutboxTimer = true;
+    const replay = () =>
+      outbox
+        .replay(defaultRequestLog())
+        .then((n) => n.saved && console.log(`[outbox] wrote ${n.saved} kept record(s); ${n.kept} still waiting`))
+        .catch((err) => console.error("[outbox] replay failed:", err instanceof Error ? err.message : err));
+    void replay();
+    setInterval(replay, 30_000).unref();
+    process.once("SIGTERM", () => {
+      void flushLogs().finally(() => process.exit(0));
+    });
+  }
+  return outbox;
 }

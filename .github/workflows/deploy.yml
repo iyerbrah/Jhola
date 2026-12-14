@@ -59,25 +59,30 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
         run: |
-          if [[ -z "$DEPLOY_SSH_KEY" || -z "$DEPLOY_KNOWN_HOSTS" ]]; then
-            echo "The DEPLOY_SSH_KEY secret or DEPLOY_KNOWN_HOSTS variable is missing. See deploy/README.md."
+          if [[ -z "$DEPLOY_SSH_KEY" || -z "$DEPLOY_KNOWN_HOSTS" || -z "$DEPLOY_HOST" ]]; then
+            echo "The DEPLOY_SSH_KEY secret, or the DEPLOY_KNOWN_HOSTS or DEPLOY_HOST variable, is missing. See deploy/README.md."
             exit 1
           fi
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          # Pinned host key: the runner refuses to talk to anything that isn't the real server.
+          # Pinned host key for the DEPLOY_HOST address: the runner refuses to talk to anything that isn't the real server.
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      # To the server's own address (the DEPLOY_HOST repo variable), not jhola.ramiyer.tech:
+      # that name goes through Cloudflare's proxy, which doesn't pass SSH.
       - name: Deploy on the server
         env:
           SHA: ${{ steps.pick.outputs.sha }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=30 deploy@jhola.ramiyer.tech "$SHA"
+            -o ServerAliveInterval=30 "deploy@${DEPLOY_HOST:?set the DEPLOY_HOST variable}" "$SHA"
 
       - name: Check the public site
         run: |
           curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null \
             -w "Public site: HTTP %{http_code} in %{time_total}s\n" https://jhola.ramiyer.tech/
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors https://jhola.ramiyer.tech/api/health && echo

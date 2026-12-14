@@ -3,12 +3,13 @@
  * Saves evals/chat/results/<time>.json (the public /results page reads the newest full run).
  *
  *   npm run eval:chat -- --note="..."    # THE eval, with a line on what changed since the last run (shown on /results)
- *   npm run eval:chat                    # THE eval (the final suite): 105 chats, 122 turns, about $1.40, capped at $1.50
- *   npm run eval:chat -- --ci            # its PR check: 37 chats, 44 turns, about $0.50
+ *   npm run eval:chat                    # THE eval (the final suite): 123 chats, 140 turns, about $1.60, capped at $1.80
+ *   npm run eval:chat -- --ci            # its PR check: 40 chats, 47 turns, about $0.50
  *   npm run eval:chat -- --suite=core    # the original eval, for deeper runs (about 95 turns, about $1.10)
  *   npm run eval:chat -- --suite=goal    # the goal suite, for deeper runs (about 95 turns, about $1.10)
+ *   npm run eval:chat -- --frontier      # a frontier point for OPENROUTER_MODEL (add --ci for the screen): evals/frontier
  *   npm run eval:chat -- --suite=all     # every scenario of every suite (about 320 turns, about $3.70)
- *   npm run eval:chat -- --max-usd=0.5   # stop starting scenarios once this much would be spent (final defaults to 1.50)
+ *   npm run eval:chat -- --max-usd=0.5   # stop starting scenarios once this much would be spent (final defaults to 1.80)
  *   npm run eval:chat -- --id=pasta-night --group=edit
  *   npm run eval:chat -- --ci --update-baseline
  */
@@ -22,6 +23,7 @@ import { allScenarios, setUp } from "../evals/chatScenarios";
 import { EST_USD_PER_TURN, FINAL_CAP_USD, scoreChat, summariseChat, type ChatScenario, type ChatSummary, type ScenarioScore, type TurnOutcome } from "../evals/chatScore";
 import { checkChatGate, renderChatReport, type ChatBaseline } from "../evals/chatGate";
 import { appendHistory, HISTORY_FILE, historyEntry, LATEST_FILE, type HistoryEntry } from "../evals/history";
+import { pointFile, toPoint } from "../evals/frontier";
 
 for (const f of [".env.local", ".env"]) {
   try {
@@ -81,11 +83,19 @@ async function play(s: ChatScenario): Promise<{ score: ScenarioScore; transcript
   return { score: scoreChat(s, turns, setup.index), transcript };
 }
 
+/**
+ * A run where the provider refuses every call (a revoked key, no credit, an outage) would otherwise score as a
+ * model that gives up on everything. Once the first few scenarios all fail that way, stop and save nothing.
+ */
+const OUTAGE_AFTER = 3;
+const outage = { scenarios: 0, worked: false };
+const providerRefused = (score: ScenarioScore) => score.failures.some((f) => f.check === "status" && f.detail.includes("(provider_error)"));
+
 async function runAll(list: ChatScenario[], capUsd: number | null, skipped: string[]) {
   const out = new Map<string, { score: ScenarioScore; transcript: Transcript[] }>();
   let next = 0;
   const worker = async () => {
-    while (next < list.length) {
+    while (next < list.length && !(outage.scenarios >= OUTAGE_AFTER && !outage.worked)) {
       const s = list[next++];
       // The cost cap: a scenario starts only if its estimate fits in what's left, counting the ones still playing.
       const estimate = s.turns.length * perTurn();
@@ -100,6 +110,8 @@ async function runAll(list: ChatScenario[], capUsd: number | null, skipped: stri
         spend.spent += r.transcript.reduce((sum, t) => sum + t.cost_usd, 0);
         spend.turns += r.transcript.length;
         out.set(s.id, r);
+        if (providerRefused(r.score) && r.transcript.every((t) => t.model_calls === 0)) outage.scenarios++;
+        else outage.worked = true;
         console.log(`${r.score.passed ? "✓" : "✗"} ${s.id}${r.score.passed ? "" : `: ${r.score.failures.map((f) => `${f.check} (${f.detail})`).join("; ")}`}`);
       } catch (err) {
         console.error(`✗ ${s.id}: crashed: ${err instanceof Error ? err.message : err}`);
@@ -135,6 +147,10 @@ async function main() {
   const started = Date.now();
   const skipped: string[] = [];
   let runs = await runAll(list, capUsd, skipped);
+  if (outage.scenarios >= OUTAGE_AFTER && !outage.worked) {
+    console.error(`Stopped: the model provider refused every call in the first ${OUTAGE_AFTER} scenarios. Check ${apiKeyName()} and the account's credit. Nothing saved.`);
+    process.exit(1);
+  }
   if (ci) {
     // A failed scenario gets one re-run, to rule out a fluke.
     const failed = runs.filter((r) => !r.score.passed).map((r) => r.id);
@@ -167,7 +183,10 @@ async function main() {
   // A full run of the final suite is the one the Results page shows: it replaces the latest run (with its
   // transcripts) and adds a point to the history. Anything else (a PR check, another suite, a few ids) is
   // saved under its own time and doesn't touch either.
-  const full = suite === "final" && !ci && !arg("id") && !arg("group") && skipped.length === 0;
+  const complete = suite === "final" && !arg("id") && !arg("group") && skipped.length === 0;
+  // --frontier: a point on the cost / quality chart for this model (evals/frontier), not the site's latest run.
+  const frontier = flag("frontier");
+  const full = complete && !ci && !frontier;
   const stamp = meta.ran_at.slice(0, 19).replace(/:/g, "-");
   const file = full ? LATEST_FILE : `evals/chat/results/${stamp}-${suite}${ci ? "-ci" : ""}.json`;
   const note = arg("note") ?? "";
@@ -177,6 +196,18 @@ async function main() {
   console.log(headline);
   if (failures.length) console.log(`${failures.length} failed check(s); see ${file}`);
   console.log(`Saved ${file}`);
+  if (frontier) {
+    if (!complete) {
+      console.error("--frontier needs the whole final suite (or its ci chats): no --id, --group or skipped chats.");
+      process.exit(1);
+    }
+    const point = toPoint({ model: meta.model, suite: ci ? "ci" : "final", ran_at: meta.ran_at, commit, spent_usd: meta.spent_usd, summary, failedIds: scores.filter((x) => !x.passed).map((x) => x.id) });
+    const out = pointFile(point.suite, point.model);
+    mkdirSync(out.slice(0, out.lastIndexOf("/")), { recursive: true });
+    writeFileSync(out, JSON.stringify(point, null, 1) + "\n");
+    console.log(`Saved the frontier point ${out}`);
+    return;
+  }
   if (full) {
     const history: HistoryEntry[] = existsSync(HISTORY_FILE) ? JSON.parse(readFileSync(HISTORY_FILE, "utf8")) : [];
     const next = appendHistory(history, historyEntry({ ran_at: meta.ran_at, model: meta.model, commit, note, spent_usd: meta.spent_usd, summary }));

@@ -1,44 +1,125 @@
 #!/bin/bash
-# Deploys one commit of Jhola's main branch on this server.
+# Deploys one commit of Jhola's main branch on this server, or rolls back to the release before.
 #
-# Installed (root-owned) at /usr/local/sbin/jhola-deploy by setup-github-deploy.sh.
-# GitHub Actions runs it through the "deploy" user's SSH key, which can run nothing else:
+# Installed (root-owned) at /usr/local/sbin/jhola-deploy. GitHub Actions runs it through the "deploy"
+# user's SSH key, which can run nothing else:
 #
-#   ssh deploy@jhola.ramiyer.tech <40-character commit SHA>
+#   ssh deploy@<server address> <40-character commit SHA>
+#   ssh deploy@<server address> rollback
 #
-# It can also be run by hand on the server, e.g. to roll back:
+# By hand on the server:
 #
 #   sudo /usr/local/sbin/jhola-deploy <commit SHA>
+#   sudo /usr/local/sbin/jhola-deploy rollback
 #
-# The code comes from GitHub itself (the repo is public), and only commits that are on main are
-# accepted. npm install and the build run as the unprivileged "jhola" user. This script does not
-# update itself, the systemd unit or nginx: changes to those are applied by hand (see deploy/README.md).
+# Each commit is built in its own directory while the running one keeps serving:
+#
+#   /opt/jhola/releases/<sha>/     one build per commit (the last 5 are kept)
+#   /opt/jhola/shared/             .env.production.local (secrets) and outbox/ (log writes waiting for the database)
+#   /opt/jhola/current -> releases/<sha>   what systemd runs; swapped in one step
+#
+# After the swap and restart, /api/health must answer OK within 60 s, or the previous release is swapped
+# back and restarted, and the deploy fails. The code comes from GitHub (the repo is public), and only
+# commits on main are accepted. npm install and the build run as the unprivileged "jhola" user.
+# This script doesn't update itself, the systemd unit or nginx (see deploy/README.md).
 
 set -euo pipefail
 
-REPO_URL=https://github.com/iyerbrah/Jhola.git
+ROOT=/opt/jhola
 STATE=/var/lib/jhola-deploy
-SRC=$STATE/src
-APP=/opt/jhola
-SHA=${1:-}
+REPO_URL=https://github.com/iyerbrah/Jhola.git
+HEALTH_URL=http://127.0.0.1:3000/api/health
+KEEP=5
+APP_USER=jhola
+TRIES=60
+WAIT=1
 
-if [[ ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
-  echo "Usage: jhola-deploy <full 40-character commit SHA from main>" >&2
-  exit 2
+as_app() { runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" NEXT_TELEMETRY_DISABLED=1 "$@"; }
+build() { as_app npm ci --no-audit --no-fund --loglevel=error && as_app npm run build; }
+restart() { systemctl restart jhola; }
+healthy() { curl -fs -o /dev/null --max-time 5 "$HEALTH_URL"; }
+own() { chown -R "$APP_USER:$APP_USER" "$1"; }
+logs() { journalctl -u jhola -n 30 --no-pager >&2 || true; }
+
+# The shell test (tests/deploy.test.ts) runs this against a fake tree, with stand-ins for the build,
+# the restart and the health check. Only honoured when not root, so it can't change a real deploy.
+if [[ ${JHOLA_DEPLOY_TEST:-} == 1 && $EUID -ne 0 ]]; then
+  ROOT=$JHOLA_ROOT STATE=$JHOLA_STATE REPO_URL=$JHOLA_REPO TRIES=3 WAIT=0.1
+  as_app() { "$@"; }
+  build() { bash -c "$JHOLA_BUILD"; }
+  restart() { bash -c "${JHOLA_RESTART:-true}"; }
+  healthy() { bash -c "$JHOLA_HEALTHY"; }
+  own() { :; }
+  logs() { :; }
 fi
 
-# One deploy at a time.
-exec 9>/run/lock/jhola-deploy.lock
-if ! flock -n 9; then
-  echo "Another deploy is already running." >&2
+RELEASES=$ROOT/releases
+SHARED=$ROOT/shared
+CURRENT=$ROOT/current
+SRC=$STATE/src
+
+# Points `current` at a release in one step (rename over the old link), so nothing ever sees it half-made.
+point_at() {
+  ln -sfn "$1" "$CURRENT.next"
+  if mv --version 2>/dev/null | grep -q GNU; then mv -T "$CURRENT.next" "$CURRENT"; else rm -f "$CURRENT" && mv "$CURRENT.next" "$CURRENT"; fi
+}
+
+# Restarts and waits for /api/health. Returns non-zero if it never answers OK.
+restart_and_check() {
+  restart
+  for _ in $(seq 1 "$TRIES"); do
+    healthy && return 0
+    sleep "$WAIT"
+  done
+  return 1
+}
+
+lock() {
+  mkdir -p "$STATE"
+  if command -v flock >/dev/null; then
+    exec 9>"$STATE/lock"
+    flock -n 9 || { echo "Another deploy is already running." >&2; exit 1; }
+  fi
+}
+
+# The service must run whatever `current` points at; an older unit runs /opt/jhola itself, and restarting
+# it would pass the health check on the old code. deploy/deploy.sh installs the matching unit.
+if [[ ${JHOLA_DEPLOY_TEST:-} != 1 ]] && ! systemctl cat jhola 2>/dev/null | grep -q "^WorkingDirectory=$CURRENT\$"; then
+  echo "jhola.service doesn't run $CURRENT yet: install the new unit first (DEPLOY_HOST=… deploy/deploy.sh does)." >&2
   exit 1
 fi
 
-echo "→ Fetching $SHA from GitHub"
-mkdir -p "$STATE"
-if [[ ! -d $SRC/.git ]]; then
-  git clone --quiet "$REPO_URL" "$SRC"
+ARG=${1:-}
+if [[ $ARG == rollback ]]; then
+  lock
+  PREV=$(cat "$STATE/previous" 2>/dev/null || true)
+  NOW=$(readlink "$CURRENT" 2>/dev/null || true)
+  if [[ -z $PREV || ! -d $PREV ]]; then
+    echo "There's no previous release to roll back to." >&2
+    exit 1
+  fi
+  echo "→ Rolling back: $(basename "$NOW") → $(basename "$PREV")"
+  point_at "$PREV"
+  if ! restart_and_check; then
+    echo "The previous release didn't answer its health check either. Its last log lines:" >&2
+    logs
+    exit 1
+  fi
+  echo "$NOW" > "$STATE/previous"
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) rollback $(basename "$PREV")" >> "$STATE/history"
+  echo "✓ Rolled back to $(basename "$PREV")"
+  exit 0
 fi
+
+SHA=$ARG
+if [[ ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Usage: jhola-deploy <full 40-character commit SHA from main> | rollback" >&2
+  exit 2
+fi
+lock
+
+echo "→ Fetching $SHA"
+if [[ ! -d $SRC/.git ]]; then git clone --quiet "$REPO_URL" "$SRC"; fi
 git -C "$SRC" fetch --quiet --prune origin main
 if ! git -C "$SRC" cat-file -e "$SHA^{commit}" 2>/dev/null; then
   echo "Commit $SHA isn't on GitHub." >&2
@@ -48,35 +129,52 @@ if ! git -C "$SRC" merge-base --is-ancestor "$SHA" origin/main; then
   echo "Commit $SHA isn't on main, so it can't be deployed." >&2
   exit 1
 fi
-git -C "$SRC" checkout --quiet --force --detach "$SHA"
-git -C "$SRC" clean --quiet -ffdx
 
-echo "→ Copying it into $APP (secrets stay as they are)"
-rsync -a --delete \
-  --include=".env.example" --exclude=".env*" \
-  --exclude="node_modules" --exclude="/.*/" --exclude="start-jhola.command" \
-  "$SRC/" "$APP/"
-chown -R jhola:jhola "$APP"
+REL=$RELEASES/$SHA
+mkdir -p "$RELEASES" "$SHARED/outbox"
+own "$SHARED/outbox"
+if [[ -f $REL/.jhola-built ]]; then
+  echo "→ $SHA is already built: reusing it"
+else
+  echo "→ Building it in $REL (the running release keeps serving)"
+  rm -rf "$REL"
+  git -C "$SRC" checkout --quiet --force --detach "$SHA"
+  git -C "$SRC" clean --quiet -ffdx
+  mkdir -p "$REL"
+  rsync -a --exclude=".git" --include=".env.example" --exclude=".env*" "$SRC/" "$REL/"
+  # Secrets are shared by every release; the commit is the release's own, for /api/health.
+  [[ -f $SHARED/.env.production.local ]] && ln -sfn "$SHARED/.env.production.local" "$REL/.env.production.local"
+  echo "JHOLA_COMMIT=${SHA:0:7}" > "$REL/.env.production"
+  own "$REL"
+  if ! (cd "$REL" && build); then
+    echo "The build failed; nothing was changed." >&2
+    rm -rf "$REL"
+    exit 1
+  fi
+  touch "$REL/.jhola-built"
+fi
 
-as_app() { runuser -u jhola -- env HOME=/home/jhola NEXT_TELEMETRY_DISABLED=1 "$@"; }
-
-echo "→ Installing packages and building as the jhola user"
-cd "$APP"
-as_app npm ci --no-audit --no-fund --loglevel=error
-as_app npm run build
-
-echo "→ Restarting the app"
-systemctl restart jhola
-for _ in $(seq 1 30); do
-  curl -fs -o /dev/null http://127.0.0.1:3000/ && break
-  sleep 1
-done
-if ! curl -fsS -o /dev/null -w "→ App answered on the server: HTTP %{http_code}\n" http://127.0.0.1:3000/; then
-  echo "The app didn't come back after the restart. Its last log lines:" >&2
-  journalctl -u jhola -n 30 --no-pager >&2 || true
+PREV=$(readlink "$CURRENT" 2>/dev/null || true)
+echo "→ Switching to $SHA and restarting"
+point_at "$REL"
+if ! restart_and_check; then
+  echo "$SHA didn't pass its health check. Its last log lines:" >&2
+  logs
+  if [[ -n $PREV && -d $PREV ]]; then
+    echo "→ Rolling back to $(basename "$PREV")" >&2
+    point_at "$PREV"
+    restart_and_check || echo "The previous release didn't come back either." >&2
+  fi
   exit 1
 fi
 
+[[ -n $PREV && $PREV != "$REL" ]] && echo "$PREV" > "$STATE/previous"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $SHA" >> "$STATE/history"
 echo "$SHA" > "$STATE/current"
+
+# Keep the newest few releases, and never the ones current or previous point at.
+keep_prev=$(cat "$STATE/previous" 2>/dev/null || true)
+ls -1dt "$RELEASES"/*/ 2>/dev/null | sed 's#/$##' | tail -n +$((KEEP + 1)) | while read -r old; do
+  [[ $old == "$REL" || $old == "$keep_prev" ]] || rm -rf "$old"
+done
 echo "✓ Deployed $SHA"

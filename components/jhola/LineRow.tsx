@@ -4,7 +4,7 @@ import { useState } from "react";
 import { neededLabel } from "@/lib/chat/client";
 import type { Line } from "@/lib/cart/types";
 import { rupees } from "../format";
-import { button } from "../ui";
+import { glyphFor } from "./glyph";
 
 type Props = {
   line: Line;
@@ -16,31 +16,81 @@ type Props = {
   onRemove: () => void;
 };
 
-/** One cart line: what it is, why it's there, how it was picked, and the controls to change it. */
+/** The tile that stands in for a product photo. */
+export function Thumb({ product, size = "md" }: { product: Line["product"]; size?: "sm" | "md" }) {
+  const s = size === "sm" ? "h-10 w-10 text-xl" : "h-12 w-12 text-2xl";
+  return (
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-md border border-line bg-wall ${s}`}>
+      {glyphFor(product)}
+    </span>
+  );
+}
+
+/**
+ * The packs control, on the sign's green. Taking the last pack off removes the line, as in a shop's
+ * cart: the minus button says so to screen readers.
+ */
+export function Stepper({ name, packs, disabled, onQty, onRemove }: { name: string; packs: number; disabled: boolean; onQty: (n: number) => void; onRemove: () => void }) {
+  const b = "on-sign-focus h-8 w-8 text-lg font-bold leading-none text-on-sign hover:bg-sign-deep disabled:opacity-40";
+  return (
+    <div className="flex items-center overflow-hidden rounded-md bg-sign" role="group" aria-label={`Packs of ${name}`}>
+      <button
+        type="button"
+        onClick={() => (packs <= 1 ? onRemove() : onQty(packs - 1))}
+        disabled={disabled}
+        aria-label={packs <= 1 ? `Remove ${name}` : `One pack fewer of ${name}`}
+        className={b}
+      >
+        −
+      </button>
+      <span className="num w-6 text-center text-sm font-bold text-on-sign" aria-live="polite">
+        {packs}
+      </span>
+      <button type="button" onClick={() => onQty(packs + 1)} disabled={disabled || packs >= 10} aria-label={`One more pack of ${name}`} className={b}>
+        +
+      </button>
+    </div>
+  );
+}
+
+/** One cart line, compact: tile, name and pack, why it's there, the stepper and the price. Details open below. */
 export function LineRow({ line: l, people, flash, disabled, onQty, onSwap, onRemove }: Props) {
   const [open, setOpen] = useState(false);
   const sub = l.substitution;
   return (
-    <li className={`py-3.5 ${flash ? "flash" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold leading-snug text-ink">{l.product.name}</p>
+    <li className={`py-3 ${flash ? "flash" : ""}`}>
+      <div className="flex items-start gap-3">
+        <Thumb product={l.product} />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 font-semibold leading-snug text-ink">{l.product.name}</p>
           <p className="text-sm text-ink-soft">
-            {l.product.brand}, {l.product.pack_label} <span className="num">at {rupees(l.product.price)}</span>
+            {l.product.brand} · {l.product.pack_label}
+            {l.packs > 1 && <span className="num"> · {rupees(l.product.price)} each</span>}
           </p>
           {(l.why || l.needed || l.pinned) && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               {l.why && <span className="rounded-full bg-sign-soft px-2 py-0.5 font-semibold text-sign">{l.why}</span>}
               {l.needed && <span className="rounded-full border border-line px-2 py-0.5 text-ink-soft">{neededLabel(l.needed.amount, l.needed.unit, l.per_person ? people : null)}</span>}
               {l.pinned && <span className="rounded-full bg-rani-soft px-2 py-0.5 font-semibold text-rani">Your pick</span>}
             </p>
           )}
+          <p className="mt-1.5 flex gap-4 text-sm">
+            <button type="button" onClick={onSwap} disabled={disabled} className="font-semibold text-sign underline decoration-transparent decoration-2 underline-offset-4 hover:decoration-rani disabled:opacity-40">
+              Swap
+            </button>
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-ink-soft underline decoration-line decoration-2 underline-offset-4 hover:text-ink hover:decoration-rani">
+              How I picked this
+            </button>
+          </p>
         </div>
-        <p className="num shrink-0 pt-0.5 text-[1.0625rem] font-bold text-ink">{rupees(l.line_total)}</p>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <Stepper name={l.product.name} packs={l.packs} disabled={disabled} onQty={onQty} onRemove={onRemove} />
+          <p className="num text-[1.0625rem] font-bold text-ink">{rupees(l.line_total)}</p>
+        </div>
       </div>
 
       {sub && (
-        <p className="mt-2.5 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-3 py-1.5 text-sm text-turmeric-text">
+        <p className="mt-2 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-3 py-1.5 text-sm text-turmeric-text">
           <strong>
             {sub.wanted.brand} {sub.wanted.name}
           </strong>{" "}
@@ -49,58 +99,18 @@ export function LineRow({ line: l, people, flash, disabled, onQty, onSwap, onRem
         </p>
       )}
       {l.flagged && (
-        <p className="mt-2.5 rounded-r-md border-l-4 border-chilli bg-chilli-soft px-3 py-1.5 text-sm text-chilli">
+        <p className="mt-2 rounded-r-md border-l-4 border-chilli bg-chilli-soft px-3 py-1.5 text-sm text-chilli">
           This listing contains hidden instructions aimed at shopping assistants. Jhola ignored them and picked it only on price and fit.
         </p>
       )}
       {l.warnings.map((w) => (
-        <p key={w} className="mt-2 text-sm text-turmeric-text">
+        <p key={w} className="mt-1.5 text-sm text-turmeric-text">
           ⚠ {w}
         </p>
       ))}
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <div className="flex items-center rounded-md border border-line bg-paper" role="group" aria-label={`Packs of ${l.product.name}`}>
-          <button
-            type="button"
-            onClick={() => onQty(l.packs - 1)}
-            disabled={disabled || l.packs <= 1}
-            aria-label={`One pack fewer of ${l.product.name}`}
-            className="h-8 w-8 rounded-l-md text-lg text-ink hover:bg-sign-soft disabled:opacity-30"
-          >
-            −
-          </button>
-          <span className="num w-7 text-center font-semibold" aria-live="polite">
-            {l.packs}
-          </span>
-          <button
-            type="button"
-            onClick={() => onQty(l.packs + 1)}
-            disabled={disabled || l.packs >= 10}
-            aria-label={`One more pack of ${l.product.name}`}
-            className="h-8 w-8 rounded-r-md text-lg text-ink hover:bg-sign-soft disabled:opacity-30"
-          >
-            +
-          </button>
-        </div>
-        <button type="button" onClick={onSwap} disabled={disabled} className={button("quiet", "text-sm")}>
-          Swap
-        </button>
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={disabled}
-          className="text-sm text-ink-soft underline decoration-transparent decoration-2 underline-offset-4 hover:text-chilli hover:decoration-chilli disabled:opacity-40"
-        >
-          Remove
-        </button>
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={button("quiet-soft", "ml-auto text-sm")}>
-          How I picked this
-        </button>
-      </div>
-
       {open && (
-        <div className="mt-2.5 rounded-md bg-wall px-3 py-2.5 text-sm">
+        <div className="mt-2 rounded-md bg-wall px-3 py-2.5 text-sm">
           <p>
             <span className="font-semibold">{l.picked.rule}.</span>{" "}
             <span className="text-ink-soft">

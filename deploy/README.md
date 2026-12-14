@@ -7,7 +7,7 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
                      │  sets X-Real-IP, caps /api/chat, /api/solve and /api/share per address
                      ▼
                    Next.js on 127.0.0.1:3000 (systemd service "jhola", user "jhola")
-                     ├──▶ OpenRouter (openai/gpt-5.4-mini)
+                     ├──▶ OpenRouter (openai/gpt-6-luna)
                      ├──▶ Upstash Redis (HTTPS): rate limits, first-answer cache
                      └──▶ PostgreSQL on 127.0.0.1:5432: request log, votes, orders, shared carts
 ```
@@ -16,19 +16,39 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
 | --- | --- |
 | Live site | https://jhola.ramiyer.tech |
 | Server | Hostinger VPS, Ubuntu, nginx 1.28, Node.js 24 (NodeSource) |
-| SSH login | `<you>@jhola.ramiyer.tech`, your own sudo user; `sudo` asks for **that user's** password, not root's |
+| SSH login | `<you>@<server address>` (not the site's name: it goes through Cloudflare, which doesn't pass SSH), your own sudo user; `sudo` asks for **that user's** password, not root's |
 | DNS | Hostinger DNS: an A record for `jhola` pointing at the VPS, TTL 300 |
-| App code | `/opt/jhola`, owned by the `jhola` user, which has no login and no admin rights |
-| Secrets | `/opt/jhola/.env.production.local` (only on the server; deploys never copy or overwrite it) |
-| Service | `/etc/systemd/system/jhola.service`, from [jhola.service](jhola.service) and refreshed on every deploy |
+| App code | `/opt/jhola/releases/<commit>/`, one build per commit (the last 5 kept), owned by the `jhola` user, which has no login and no admin rights. `/opt/jhola/current` points at the one being served |
+| Secrets | `/opt/jhola/shared/.env.production.local` (only on the server; each release links to it; deploys never copy or overwrite it) |
+| Log outbox | `/opt/jhola/shared/outbox/`: request-log writes the database refused, written again every 30 s and at startup ([lib/log/outbox.ts](../lib/log/outbox.ts)) |
+| Spending cap | `DAILY_SPEND_CAP_USD` in the service file ($3 a day, India time); past it chat turns are refused and taps still work |
+| Service | `/etc/systemd/system/jhola.service`, from [jhola.service](jhola.service); installed by `deploy/deploy.sh` only |
 | nginx | `/etc/nginx/sites-available/jhola`, from [nginx/jhola.conf](nginx/jhola.conf) plus certbot's HTTPS lines |
 | Certificate | Let's Encrypt, renews itself (first one expires Feb 6, 2027) |
 | Logs | `sudo journalctl -u jhola` |
 | Deploys | GitHub Actions ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)) after CI passes on `main` |
 | Deploy user | `deploy`: no password; its one SSH key can only run `/usr/local/sbin/jhola-deploy` (from [server/jhola-deploy](server/jhola-deploy)) |
-| Deploy state | `/var/lib/jhola-deploy`: a clone of the repo, `current` (the live commit) and `history` (every deploy) |
-| Staging copy | `~/jhola-src` in your home (only the manual `deploy/deploy.sh` uses it) |
+| Deploy state | `/var/lib/jhola-deploy`: a clone of the repo, `current` (the live commit), `previous` (the release a rollback goes to) and `history` (every deploy) |
 | Request log | PostgreSQL on this machine (127.0.0.1:5432), database `jhola`; the app creates its tables itself. Backups nightly in `/var/backups/jhola` |
+
+## Behind Cloudflare
+
+Since late November every ramiyer.tech name resolves to Cloudflare's proxy (SSL mode Full (strict)). Two things follow:
+
+- **SSH goes to the server's own address,** never to `jhola.ramiyer.tech`. GitHub's deploy reads it from the `DEPLOY_HOST` repo variable, and `DEPLOY_KNOWN_HOSTS` must hold that address's host key (one line: `<address> ssh-ed25519 AAAA…`). Both are under **Settings → Secrets and variables → Actions → Variables**. The address isn't written in this repo.
+- **nginx must take the shopper's address from Cloudflare,** or every shopper behind the same Cloudflare location shares one rate limit and one visitor id. [nginx/cloudflare-real-ip.conf](nginx/cloudflare-real-ip.conf) trusts `CF-Connecting-IP` only from Cloudflare's ranges. Install it once, then whenever `deploy/nginx/update-cloudflare-ips.sh` changes it:
+
+```bash
+scp deploy/nginx/cloudflare-real-ip.conf <you>@<server address>:
+```
+
+```bash
+ssh -t <you>@<server address> 'sudo install -m 644 cloudflare-real-ip.conf /etc/nginx/snippets/jhola-cloudflare-real-ip.conf && sudo nginx -t && sudo systemctl reload nginx'
+```
+
+  and add `include snippets/jhola-cloudflare-real-ip.conf;` to the live server block, as in [nginx/jhola.conf](nginx/jhola.conf).
+
+`https://jhola.ramiyer.tech/api/health` answers `{"ok":true,…}` when the app is up and its catalogue loaded; it also reports whether the database answers.
 
 ## Day to day
 
@@ -37,10 +57,10 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
 Merge a pull request into `main`. CI runs on `main` again, and when it passes the **Deploy** workflow:
 
 1. connects to the server as `deploy` (the server's host key is pinned, so it can't be fooled into talking to another machine);
-2. runs `jhola-deploy <commit>`, which fetches that commit from GitHub, refuses anything that isn't on `main`, copies it into `/opt/jhola` (never touching the secrets file), runs `npm ci` and the build as the `jhola` user, restarts the app and waits for it to answer;
+2. runs `jhola-deploy <commit>`, which fetches that commit from GitHub, refuses anything that isn't on `main`, builds it in its own `/opt/jhola/releases/<commit>/` as the `jhola` user while the live release keeps serving, points `/opt/jhola/current` at it, restarts the app and waits up to 60 s for `/api/health` to answer OK. If it doesn't, `current` goes back to the previous release, which is restarted, and the deploy fails;
 3. checks the public site answers.
 
-Follow it under **Actions → Deploy** on GitHub; each run also shows up under **Deployments** on the repo page. A deploy takes about two minutes, and the site is down only for the second or two of the restart.
+Follow it under **Actions → Deploy** on GitHub; each run also shows up under **Deployments** on the repo page. A deploy takes about two minutes, and the site is down only for the second or two of the restart. A restart gives the app up to 5 s to finish log writes in flight; any it can't finish go to the outbox.
 
 To see which commit is live, on the server:
 
@@ -50,9 +70,15 @@ cat /var/lib/jhola-deploy/current
 
 ### Roll back
 
-On GitHub, open **Actions → Deploy → Run workflow**, paste the full SHA of an earlier commit on `main` (from `git log` or the commits page) and run it. Leaving the box empty redeploys the latest `main`. On the server, `cat /var/lib/jhola-deploy/history` lists every deploy with its time.
+To go back to the release before, on the server (no build, a few seconds):
 
-The same works on the server by hand:
+```bash
+sudo /usr/local/sbin/jhola-deploy rollback
+```
+
+To go to any earlier commit: on GitHub, open **Actions → Deploy → Run workflow**, paste the full SHA of an earlier commit on `main` (from `git log` or the commits page) and run it. Leaving the box empty redeploys the latest `main`. On the server, `cat /var/lib/jhola-deploy/history` lists every deploy with its time.
+
+The same works on the server by hand (a commit already built is reused, not rebuilt):
 
 ```bash
 sudo /usr/local/sbin/jhola-deploy <commit SHA>
@@ -60,24 +86,26 @@ sudo /usr/local/sbin/jhola-deploy <commit SHA>
 
 ### Deploy by hand from the Mac
 
-`deploy/deploy.sh` still works and is needed in two cases: after changing [jhola.service](jhola.service) (only this script installs it), and if GitHub Actions is down. It copies the code from your Mac, including uncommitted changes, so prefer merging a PR.
+`deploy/deploy.sh` is needed after changing [jhola.service](jhola.service) or [server/jhola-deploy](server/jhola-deploy) (only this script installs them), and if GitHub Actions is down. It deploys the commit checked out on your Mac, which must already be on `main` on GitHub.
 
 ```bash
-deploy/deploy.sh
+DEPLOY_HOST=<server address> deploy/deploy.sh
 ```
 
-It runs the tests, copies the code (never secrets), installs packages and builds on the server, installs the service file, then restarts the app. The server asks once for your password. The `npm warn` lines during the install are harmless.
+It runs the tests, copies the service file and the two server scripts, installs them, moves the server to release directories if it isn't yet ([server/migrate-to-releases.sh](server/migrate-to-releases.sh), safe to run again), and then runs `jhola-deploy` for that commit. The server asks once for your password. The `npm warn` lines during the install are harmless.
+
+**The first time** (moving from the single `/opt/jhola` folder), the migration copies the secrets to `/opt/jhola/shared/` and points `/opt/jhola/current` at the old folder, so the app keeps serving the old build until the first release passes its health check, and `jhola-deploy rollback` can go back to it. Afterwards it prints the command that removes the old folder's files, once you're sure you won't need them.
 
 ### Change the deploy script itself
 
 Deploys never update `/usr/local/sbin/jhola-deploy`, the service file or nginx, so a merged PR can't give itself more access to the server. After changing [server/jhola-deploy](server/jhola-deploy), install it by hand, from the project folder on your Mac:
 
 ```bash
-scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@jhola.ramiyer.tech:
+scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
+ssh -t <you>@<server address> 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
 ```
 
 ### Apply an nginx change
@@ -127,7 +155,7 @@ sudo -u postgres pg_restore --clean --if-exists -d jhola /var/backups/jhola/jhol
 ### Change a secret or setting
 
 ```bash
-sudo -u jhola nano /opt/jhola/.env.production.local
+sudo -u jhola nano /opt/jhola/shared/.env.production.local
 ```
 
 Save with Ctrl+O, Enter, Ctrl+X, then:
@@ -214,20 +242,20 @@ sudo useradd --system --create-home --shell /usr/sbin/nologin jhola
 ```
 
 ```bash
-sudo mkdir -p /opt/jhola && sudo chown jhola:jhola /opt/jhola
+sudo mkdir -p /opt/jhola/shared && sudo chown -R jhola:jhola /opt/jhola
 ```
 
 ### 5. Add the secrets
 
 ```bash
-sudo -u jhola nano /opt/jhola/.env.production.local
+sudo -u jhola nano /opt/jhola/shared/.env.production.local
 ```
 
 ```
 SITE_URL=https://jhola.ramiyer.tech
 LLM_PROVIDER=openrouter
 OPENROUTER_API_KEY=
-OPENROUTER_MODEL=openai/gpt-5.4-mini
+OPENROUTER_MODEL=openai/gpt-6-luna
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ADMIN_KEY=
@@ -236,13 +264,13 @@ ADMIN_KEY=
 Fill in the values with no quote marks (`DATABASE_URL` and `VISITOR_SECRET` are added in step 10). For `ADMIN_KEY`, `openssl rand -hex 16` prints a good one (an existing `HISTORY_KEY` keeps working). Then lock the file down:
 
 ```bash
-sudo chmod 600 /opt/jhola/.env.production.local
+sudo chmod 600 /opt/jhola/shared/.env.production.local
 ```
 
 ### 6. First deploy (on your Mac)
 
 ```bash
-deploy/deploy.sh
+DEPLOY_HOST=<server address> deploy/deploy.sh
 ```
 
 If you're logging in to a different server or user, pass it: `deploy/deploy.sh user@host`. The first SSH connection to a new name asks you to confirm the server's fingerprint; type `yes`.
@@ -250,7 +278,7 @@ If you're logging in to a different server or user, pass it: `deploy/deploy.sh u
 ### 7. Put nginx in front
 
 ```bash
-sudo cp /opt/jhola/deploy/nginx/jhola.conf /etc/nginx/sites-available/jhola
+sudo cp /opt/jhola/current/deploy/nginx/jhola.conf /etc/nginx/sites-available/jhola
 ```
 
 ```bash
@@ -288,17 +316,17 @@ ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ~/.ssh/jhola_deploy
 Copy the setup files and the public key to the server, then run the setup (it asks for your password twice: once to log in, once for sudo):
 
 ```bash
-scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@jhola.ramiyer.tech:
+scp deploy/server/jhola-deploy deploy/server/setup-github-deploy.sh ~/.ssh/jhola_deploy.pub <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
+ssh -t <you>@<server address> 'sudo bash setup-github-deploy.sh jhola_deploy.pub'
 ```
 
 It ends with `✓ GitHub deploy access is set up`. Test the key by deploying the latest `main` with it. This is a real deploy, ending with `✓ Deployed` and the commit:
 
 ```bash
-git fetch origin && ssh -i ~/.ssh/jhola_deploy -o IdentitiesOnly=yes deploy@jhola.ramiyer.tech "$(git rev-parse origin/main)"
+git fetch origin && ssh -i ~/.ssh/jhola_deploy -o IdentitiesOnly=yes deploy@<server address> "$(git rev-parse origin/main)"
 ```
 
 Then give GitHub the private key and the server's host key:
@@ -308,21 +336,22 @@ gh secret set DEPLOY_SSH_KEY < ~/.ssh/jhola_deploy
 ```
 
 ```bash
-ssh-keyscan -t ed25519 jhola.ramiyer.tech 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS
+ssh-keyscan -t ed25519 <server address> 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS
+gh variable set DEPLOY_HOST --body "<server address>"
 ```
 
-The host key's fingerprint should match what your Mac saw when you first connected: `ssh-keygen -F jhola.ramiyer.tech -l` and `ssh-keyscan -t ed25519 jhola.ramiyer.tech 2>/dev/null | ssh-keygen -lf -` print the same `SHA256:…`.
+The host key's fingerprint should match what your Mac saw when you first connected: `ssh-keygen -F <server address> -l` and `ssh-keyscan -t ed25519 <server address> 2>/dev/null | ssh-keygen -lf -` print the same `SHA256:…`.
 
 ### 10. Add the database (the request log)
 
 Copy the setup script to the server and run it. It installs PostgreSQL (listening on this machine only), creates the `jhola` database, sets up nightly backups, writes `DATABASE_URL` and `VISITOR_SECRET` into the secrets file and restarts the app. From your Mac:
 
 ```bash
-scp deploy/server/setup-postgres.sh <you>@jhola.ramiyer.tech:
+scp deploy/server/setup-postgres.sh <you>@<server address>:
 ```
 
 ```bash
-ssh -t <you>@jhola.ramiyer.tech 'sudo bash setup-postgres.sh'
+ssh -t <you>@<server address> 'sudo bash setup-postgres.sh'
 ```
 
 It ends with `✓ PostgreSQL is ready`. The app creates its tables the first time it saves a request, so there's nothing else to run. Without the database the site still works; requests just aren't kept.
@@ -332,7 +361,7 @@ It ends with `✓ PostgreSQL is ready`. The app creates its tables the first tim
 | What you see | Cause and fix |
 | --- | --- |
 | `sudo: Authentication failed` | It wants the password of the user you're logged in as, not root's. If that's forgotten, become root with `su -` (root's password) and run `passwd <you>`. |
-| `ssh: Could not resolve hostname` | The SSH target is wrong. It should be `<you>@jhola.ramiyer.tech`, or `<you>@` the VPS's IP. |
+| `ssh: Could not resolve hostname` | The SSH target is wrong. It should be `<you>@` the VPS's address: the site name goes through Cloudflare. |
 | certbot: `Invalid Location header` or an IP that isn't the VPS | The domain in the command or in `server_name` doesn't point to this server. Check `dig +short <domain>` and `grep server_name /etc/nginx/sites-available/jhola`. Five failed tries block that domain for an hour. |
 | certbot: timeout during connect | Port 80 is blocked. Check `sudo ufw status` shows `Nginx Full`, and check Hostinger's firewall. |
 | nginx shows "502 Bad Gateway" | The app isn't running. `systemctl status jhola` and `sudo journalctl -u jhola -n 50` show why; usually a missing or misspelled value in the secrets file. |

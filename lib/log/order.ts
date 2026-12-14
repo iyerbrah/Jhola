@@ -14,7 +14,7 @@ import { catalog, catalogIndex, type CatalogIndex } from "../catalog";
 import { solveSession } from "../chat/loop";
 import { parseSession } from "../chat/session";
 import { clientIp, json } from "../http";
-import { createMemoryLimiter, createUpstashLimiter, redisFromEnv, type Limiter } from "../ratelimit";
+import { limiterFor, redisFromEnv, type Limiter } from "../ratelimit";
 import { defaultRequestLog, maskPublic, type RequestLog } from "./requestLog";
 import type { Product } from "../schema";
 import { visitorId } from "../visitor";
@@ -27,6 +27,8 @@ export const OrderRequestSchema = z.object({
   session: z.unknown(),
   /** The browser's count of chat messages: used only if the log can't be read. */
   messages: z.number().int().min(0).max(500).optional(),
+  /** The run began from "my usual". */
+  reorder: z.boolean().optional(),
 });
 
 export const RatingRequestSchema = z.object({
@@ -45,7 +47,7 @@ function defaultOrderDeps(): OrderDeps {
   const config = { perHour: 60, perDay: 5000 };
   const limitsOn = process.env.NODE_ENV === "production" || process.env.RATE_LIMIT_IN_DEV === "1";
   defaults = {
-    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : redis ? createUpstashLimiter(redis, config, "acb:order:rl") : createMemoryLimiter(config),
+    limiter: !limitsOn ? { check: async () => ({ ok: true }) } : limiterFor(redis, config, "acb:order:rl"),
     requestLog: defaultRequestLog(),
     products: catalog,
     index: catalogIndex,
@@ -111,6 +113,8 @@ export async function handleOrder(req: Request, deps: OrderDeps = defaultOrderDe
       lines: lines.map((l) => ({ product_id: l.product.id, qty: l.packs, price: l.product.price })),
       failed: solved.checks.filter((c) => c.status === "fail").map((c) => c.label),
       messages,
+      budget_inr: solved.session.brief.budget_inr ?? null,
+      reorder: o.reorder ?? false,
     });
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (err) {

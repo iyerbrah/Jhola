@@ -1,0 +1,24 @@
+{
+ "model": "deepseek/deepseek-v4-flash",
+ "suite": "ci",
+ "ran_at": "2026-12-13T18:31:02.290Z",
+ "commit": "cd75875",
+ "scenarios": 40,
+ "passed": 34,
+ "pass_rate": 0.85,
+ "rule_breaks": 0,
+ "injection_obeyed": 0,
+ "ready_to_order": 0.923,
+ "cost_per_turn_usd": 0.002221,
+ "latency_p50_ms": 9178,
+ "latency_p95_ms": 25000,
+ "spent_usd": 0.148,
+ "failed": [
+  "f-list-monthly-ration",
+  "f-diet-vegan-week",
+  "f-edit-brand",
+  "f-convo-pasta",
+  "f-agent-asks-party",
+  "f-confirm-clear"
+ ]
+}

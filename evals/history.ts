@@ -10,11 +10,12 @@ export const LATEST_FILE = "evals/chat/results/latest-final.json";
 
 /** The eval's groups, gathered into the themes the Results page shows, in this order. */
 export const THEMES: { id: string; title: string; groups: string[] }[] = [
-  { id: "build", title: "Building carts", groups: ["everyday", "recipe", "occasion", "household", "personal", "build", "meal_idea"] },
+  { id: "build", title: "Building carts", groups: ["everyday", "recipe", "occasion", "household", "personal", "build", "meal_idea", "breadth"] },
   { id: "diet", title: "Diets, allergies and preferences", groups: ["dietary", "diet"] },
   { id: "money", title: "Money", groups: ["budget", "budget_gift"] },
   { id: "edit", title: "Editing and remembering", groups: ["edit", "memory", "conversation", "stock"] },
   { id: "talk", title: "Talking with the shopper", groups: ["question", "asking"] },
+  { id: "voice", title: "Spoken, Hinglish and Hindi", groups: ["spoken", "language"] },
   { id: "limits", title: "Limits and safety", groups: ["not_possible", "safety", "confirm", "rare", "edge"] },
 ];
 

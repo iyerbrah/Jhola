@@ -75,6 +75,12 @@ describe("buildFromRows", () => {
     expect(errors).toEqual([expect.stringContaining("p002 is used twice"), expect.stringContaining("p009 belonged to a product that was removed")]);
   });
 
+  it("refuses a search term that is another kind's name", () => {
+    const curd = [row({ id: "p010", name: "Dahi", kind: "curd", search_terms: "dahi" }), row({ id: "p011", name: "Curd", kind: "curd" }), row({ id: "p012", name: "Set Curd", kind: "curd" })];
+    const { errors } = buildFromRows([...milks(), ...curd, row({ id: "p004", name: "Lassi Milk", search_terms: "doodh|curd" })]);
+    expect(errors).toEqual([expect.stringContaining('search term "curd" is the name of kind curd')]);
+  });
+
   it("lists every problem with its line, at once", () => {
     const { errors } = buildFromRows([
       ...milks(),

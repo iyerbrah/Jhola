@@ -15,6 +15,7 @@ import {
 } from "@/lib/chat/conversation";
 import type { Action } from "@/lib/chat/session";
 import type { Session } from "@/lib/cart/types";
+import { loadUsual, USUAL_KEY, usualFrom } from "@/lib/chat/usual";
 
 export type { ChatTurnView, Live, Snapshot, TapTurnView, TurnView } from "@/lib/chat/conversation";
 
@@ -45,6 +46,8 @@ export function useJhola() {
     return sessionId.current;
   };
   const lastRequest = useRef<string | undefined>(undefined);
+  /** This cart came from "Order my usual": its order is logged as a reorder. */
+  const reordering = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const restored = useRef(false);
   /** The latest state, for callbacks that run after an await. */
@@ -144,6 +147,7 @@ export function useJhola() {
     dispatch({ type: "reset" });
     lastRequest.current = undefined;
     sessionId.current = undefined;
+    reordering.current = false;
     try {
       sessionStorage.removeItem(STORE);
       sessionStorage.removeItem(RUN);
@@ -168,10 +172,29 @@ export function useJhola() {
       void fetch("/api/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ order_id: placed.id, number: placed.number, session_id, request_id: lastRequest.current, session, messages }),
+        body: JSON.stringify({ order_id: placed.id, number: placed.number, session_id, request_id: lastRequest.current, session, messages, reorder: reordering.current }),
       }).catch(() => {});
     }
+    const usual = usualFrom(session, cart);
+    try {
+      if (usual) localStorage.setItem(USUAL_KEY, JSON.stringify(usual));
+    } catch {}
     return placed;
+  }
+
+  /** "Order my usual": the saved order, solved again in code. No model call. */
+  async function orderUsual(): Promise<string | null> {
+    const u = loadUsual();
+    if (!u || isBusy(current.current)) return "There's no saved order in this browser.";
+    const r = await sendSolve(u.session, { type: "solve" });
+    if (!r.ok) return r.error;
+    sessionId.current = undefined;
+    try {
+      sessionStorage.removeItem(RUN);
+    } catch {}
+    reordering.current = true;
+    dispatch({ type: "open", now: snapshot(r.result) });
+    return null;
   }
 
   return {
@@ -189,6 +212,7 @@ export function useJhola() {
     stop,
     reset,
     order,
+    orderUsual,
     share: () => shareLink(now.session),
   };
 }

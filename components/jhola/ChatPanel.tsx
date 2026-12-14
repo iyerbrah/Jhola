@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { changeParts } from "@/lib/chat/client";
 import type { CartDiff } from "@/lib/cart/diff";
 import { Feedback } from "./Feedback";
+import { MicButton, useVoice, VoiceStatus } from "./Voice";
 import { rupees, rupeesExact, secs } from "../format";
 import { button, chip, PANEL } from "../ui";
 import type { ChatTurnView, TurnView } from "./useJhola";
@@ -259,8 +260,10 @@ function DiffList({ d }: { d: CartDiff }) {
 
 function Composer({ busy, onSend, chips, inputRef }: { busy: boolean; onSend: (s: string) => void; chips: string[]; inputRef: RefObject<HTMLTextAreaElement | null> }) {
   const [text, setText] = useState("");
+  const voice = useVoice(setText);
   const submit = () => {
     if (!text.trim() || busy) return;
+    voice.stop();
     onSend(text);
     setText("");
   };
@@ -298,13 +301,15 @@ function Composer({ busy, onSend, chips, inputRef }: { busy: boolean; onSend: (s
               submit();
             }
           }}
-          placeholder={busy ? "Jhola is on it…" : "Ask for any change…"}
+          placeholder={busy ? "Jhola is on it…" : voice.listening ? "Listening…" : "Ask for any change…"}
           className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-lg text-ink placeholder:text-ink-soft focus:outline-none"
         />
+        <MicButton voice={voice} text={text} disabled={busy} />
         <button type="submit" disabled={busy || !text.trim()} className={button("primary", "shrink-0")}>
           Send
         </button>
       </form>
+      <VoiceStatus voice={voice} />
     </div>
   );
 }

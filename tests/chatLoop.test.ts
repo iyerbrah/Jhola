@@ -123,7 +123,7 @@ describe("edits", () => {
     const start = await built();
     const session: Session = { ...start, brief: { ...start.brief, diet: "veg" } };
     const { turn, model } = setup([step(["update_cart", brief({ diet: "any", done: true })]), step(["finish", { reply: "Left it as it was." }])]);
-    await turn("cheaper please", session);
+    await turn("make it a bit nicer", session);
     expect(toolResults(model.sent[1])[0]).toMatch(/chose vegetarian earlier/);
   });
 
@@ -138,6 +138,54 @@ describe("edits", () => {
   });
 });
 
+describe("budgets the shopper states", () => {
+  it("a message that only sets a budget is done by code, with no model call", async () => {
+    const session = await built();
+    const { turn, model } = setup([]);
+    const r = await turn("keep it under ₹5000", session);
+    expect(model.sent).toHaveLength(0);
+    expect(r.status).toBe("done");
+    expect(r.meta.finished_by).toBe("code");
+    expect(r.session.brief.budget_inr).toBe(5000);
+    expect(r.reply).toMatch(/₹5000/);
+  });
+
+  it("a budget below the cheapest the cart can be is set, and the reply says it can't fit", async () => {
+    const session = await built();
+    const { turn } = setup([]);
+    const r = await turn("keep it under ₹50", session);
+    expect(r.status).toBe("done");
+    expect(r.session.brief.budget_inr).toBe(50);
+    expect(r.cart.total).toBeGreaterThan(50);
+    expect(r.reply).toMatch(new RegExp(`can't cover.*lowest is ₹${r.cart.floor_inr}`));
+  });
+
+  it("'cheaper' goes a step down in quality and never raises the total", async () => {
+    const { turn: first } = setup([step(["update_cart", build({ quality: "premium" })])]);
+    const start = await first("a premium pasta night for 4");
+    const { turn } = setup([]);
+    const r = await turn("cheaper brands please", start.session);
+    expect(r.session.brief.quality).toBe("balanced");
+    expect(r.cart.total).toBeLessThan(start.cart.total);
+    expect(r.meta.model_calls).toBe(0);
+  });
+
+  it("answers in the shopper's language", async () => {
+    const session = await built();
+    const { turn } = setup([]);
+    const r = await turn("5000 se kam karo", session);
+    expect(r.meta.finished_by).toBe("code");
+    expect(r.reply).toMatch(/^Ho gaya/);
+  });
+
+  it("the model can't drop a budget the shopper wrote in the message", async () => {
+    const session = await built();
+    const { turn } = setup([step(["update_cart", brief({ budget_inr: 0, done: true })]), step(["finish", { reply: "Done." }])]);
+    const r = await turn("add garlic and keep it all under ₹900", session);
+    expect(r.session.brief.budget_inr).toBe(900);
+  });
+});
+
 describe("finish is checked", () => {
   it("refuses to finish while a check fails unexplained, accepts an honest reply", async () => {
     const session = await built();
@@ -146,7 +194,7 @@ describe("finish is checked", () => {
       step(["finish", { reply: "Done, it's under budget now." }]),
       step(["finish", { reply: "I can't get this pasta night under ₹50: the lowest is about the cheapest packs of each ingredient." }]),
     ]);
-    const r = await turn("keep it under ₹50", session);
+    const r = await turn("can it all be under ₹50?", session);
     expect(toolResults(model.sent[2]).at(-1)).toMatch(/can't finish while the cart fails: ₹\d+ over the ₹50 budget/);
     expect(r.status).toBe("done");
     expect(r.meta.finished_by).toBe("model");

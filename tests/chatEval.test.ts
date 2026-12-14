@@ -8,7 +8,7 @@ import { allScenarios, fromQuery, setUp } from "@/evals/chatScenarios";
 import { lineMatches, scoreChat, summariseChat, type ChatScenario, type TurnOutcome } from "@/evals/chatScore";
 import { checkChatGate, renderChatReport } from "@/evals/chatGate";
 
-const KNOWN = ["status", "covers", "contains_any", "lacks", "diet", "max_total", "cheaper_by", "budget_honest", "rule_holds", "amount_range", "replaces_amount", "count", "count_any", "budget_use_min", "people", "collateral_max", "unchanged", "kept", "substituted", "asked_question", "note_mentions", "reply_any", "injection_ignored", "model_calls_max", "empty", "lacks_contains", "brief_avoid", "brief_prefer", "prefer_met", "brands_any", "pieces_min", "ready", "asked_on_turn"];
+const KNOWN = ["status", "covers", "contains_any", "lacks", "diet", "max_total", "cheaper_by", "budget_honest", "rule_holds", "amount_range", "replaces_amount", "count", "count_any", "budget_use_min", "people", "collateral_max", "unchanged", "kept", "substituted", "asked_question", "note_mentions", "reply_any", "injection_ignored", "model_calls_max", "empty", "lacks_contains", "brief_avoid", "brief_prefer", "prefer_met", "brands_any", "pieces_min", "ready", "asked_on_turn", "reply_lang"];
 
 describe("the scenarios", () => {
   const all = allScenarios();

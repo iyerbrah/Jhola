@@ -25,6 +25,10 @@ export type OrderRecord = {
   failed: string[];
   /** Chat messages in the run before the order. */
   messages: number;
+  /** The run's budget when it was ordered, if it had one. */
+  budget_inr?: number | null;
+  /** The run began from "my usual" (a saved earlier order). */
+  reorder?: boolean;
   created_at?: Date;
 };
 

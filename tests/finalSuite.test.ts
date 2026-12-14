@@ -107,5 +107,6 @@ describe("the final eval", () => {
   it("describes itself, and sets up every chat against the real catalogue", () => {
     expect(FINAL.about).toMatch(/order it as it is|could order/);
     for (const s of final) expect(() => setUp(s, catalog), s.id).not.toThrow();
-  });
+    // Solves every chat in the suite: about 1 s locally, but a busy CI runner once took 6.4 s.
+  }, 30_000);
 });
