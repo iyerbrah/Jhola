@@ -183,7 +183,13 @@ function AgentTurn({
           </p>
         )}
 
-        {t.reply && <p className={`text-[1.0625rem] leading-relaxed ${t.state === "error" || t.state === "gave_up" ? "text-chilli" : "text-ink"}`}>{t.reply}</p>}
+        {t.reply && (
+          <p
+            className={`w-fit max-w-full rounded-lg rounded-tl-sm px-4 py-2.5 text-[1.0625rem] leading-relaxed ${t.state === "error" || t.state === "gave_up" ? "bg-chilli-soft text-chilli" : "bg-sign-soft text-ink"}`}
+          >
+            {t.reply}
+          </p>
+        )}
 
         {t.state === "confirm" && t.pending && (
           <div className={`${PANEL} px-4 py-3`}>
