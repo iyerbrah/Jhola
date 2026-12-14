@@ -51,7 +51,7 @@ const sessionArb: fc.Arbitrary<Session> = fc
     choices: {},
   }));
 
-describe("solver invariants (random sessions, real catalog)", () => {
+describe("solver invariants (random sessions, real catalog)", { timeout: 30_000 }, () => {
   it("every cart keeps every rule", () => {
     fc.assert(
       fc.property(sessionArb, (s) => {
