@@ -9,6 +9,7 @@
  * - Every frame is laid out from the start (hidden ones are invisible), so nothing on the page jumps.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { reasonPhrase } from "@/components/format";
 import { REPLAY_RUN, type ReplayRun } from "./replayRun";
 
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -146,7 +147,7 @@ export function Replay({ run = REPLAY_RUN, className = "" }: { run?: ReplayRun; 
                     {l.qty} × {l.name}
                   </span>{" "}
                   <span className="narrow text-sm text-ink-soft">
-                    {l.pack} · for {l.why}
+                    {l.pack} · {reasonPhrase(l.why)}
                   </span>
                 </span>
                 <span className="num shrink-0 font-bold text-ink">{rupees(l.qty * l.price)}</span>
