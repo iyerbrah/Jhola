@@ -109,6 +109,11 @@ describe("ready to order", () => {
     expect(readyToOrder({ ...r, session: { ...r.session, brief: veg.brief } }, catalogIndex).join(" ")).toMatch(/checklist: Not vegan/);
   });
 
+  it("counts a list written in the shopper's words (\"doodh, ande\") as covered by the needs it became", () => {
+    const hinglish = { ...breakfast, brief: { ...breakfast.brief, plan: ["doodh 1 L", "bread 1 pack", "ande 6 pcs"] } };
+    expect(readyToOrder(result(hinglish), catalogIndex)).toEqual([]);
+  });
+
   it("isn't, when a planned item never became a need", () => {
     const planned = { ...breakfast, brief: { ...breakfast.brief, plan: [...breakfast.brief.plan, "orange juice 1 L"] } };
     expect(readyToOrder(result(planned), catalogIndex).join(" ")).toMatch(/planned but not in the cart: orange juice/);

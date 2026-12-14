@@ -148,6 +148,9 @@ const SYNONYMS: Record<string, string[]> = {
   snack: ["snack", "namkeen", "chip"],
 };
 
+/** The catalogue words for a shopper's word ("ande" -> ["egg"]), or none. */
+export const catalogWordsFor = (word: string): string[] => SYNONYMS[word.toLowerCase()] ?? [];
+
 /** Plural and simple word-form folding: tomatoes -> tomato, chillies -> chilli, eggs -> egg. */
 function stem(w: string): string {
   if (w.length <= 3) return w;

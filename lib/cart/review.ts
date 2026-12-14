@@ -6,6 +6,7 @@
 import type { CatalogIndex } from "../catalog";
 import { DIET_LABELS, fitsDiet } from "../requirements";
 import { isFood, type Product } from "../schema";
+import { catalogWordsFor } from "../search";
 import { namesWord, singular } from "./quality";
 import { amountInUnit, avoidLabel, containsFor, excludedBy } from "./solve";
 import type { Brief, Cart, Check, Line, Need, Session } from "./types";
@@ -145,7 +146,12 @@ const planWords = (text: string) =>
   (text.toLowerCase().replace(/_/g, " ").match(/[a-z]{3,}/g) ?? []).map(singular).filter((w) => !PLAN_STOP.has(w));
 
 const AMOUNT = /(\d+(?:\.\d+)?)\s*(kg|kgs|g|gm|gms|grams?|ml|l|ltrs?|litres?|liters?|pcs?|pieces?|dozen)\b/i;
-const lineWords = (line: string) => planWords(line.replace(/\(optional\)/gi, " ").replace(/\d[\d.,/]*\s*(kg|g|gm|ml|l|litres?|pcs?|packs?|x)?\b/gi, " "));
+/** A list line's words, plus the catalogue words for any the shopper said in Hindi ("ande" -> "egg"). */
+const lineWords = (line: string) => {
+  const text = line.replace(/\(optional\)/gi, " ").replace(/\d[\d.,/]*\s*(kg|g|gm|ml|l|litres?|pcs?|packs?|x)?\b/gi, " ");
+  const raw = text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  return planWords(`${text} ${raw.flatMap(catalogWordsFor).join(" ")}`);
+};
 const needWords = (n: Pick<Need, "label" | "kind" | "prefer">, aliases: (kind: string) => string[] = () => []) =>
   planWords(`${n.label} ${n.kind} ${n.prefer ?? ""} ${aliases(n.kind).join(" ")}`);
 const wordsMeet = (a: string[], b: string[]) => a.some((w) => b.some((v) => v === w || (v.length >= 4 && w.length >= 4 && (v.includes(w) || w.includes(v)))));
