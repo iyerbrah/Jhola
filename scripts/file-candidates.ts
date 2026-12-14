@@ -6,7 +6,8 @@
  *   DATABASE_URL=postgres://… npx tsx scripts/file-candidates.ts [--days=30]
  *
  * It reads DATABASE_URL from the environment only, never from .env, so it can't reach a database by
- * accident. Point it at a copy or a staging database, not production. It only reads.
+ * accident. Point it at a copy or a staging database, not production. It changes no rows (like the app,
+ * it creates missing tables on an empty database).
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mergeCandidates, selectCandidates, type CandidateScenario } from "../lib/log/candidates";
@@ -22,7 +23,7 @@ async function main() {
       [
         "No DATABASE_URL in the environment, so there's no run log to read.",
         "",
-        "Run it against a copy or a staging database (it only reads):",
+        "Run it against a copy or a staging database (it changes no rows):",
         "  DATABASE_URL=postgres://user:pass@host/db npx tsx scripts/file-candidates.ts --days=30",
         "",
         `It writes ${OUT}: one scenario per run rated 1–2 stars, given a thumbs down, left not ready or`,
