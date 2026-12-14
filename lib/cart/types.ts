@@ -309,3 +309,14 @@ export function amountLabel(amount: number, unit: "g" | "ml" | "pcs" | "pack"): 
   if (unit === "pack") return `${n(amount)} pack${amount === 1 ? "" : "s"}`;
   return `${n(amount)} ${unit}`;
 }
+
+/**
+ * What the shopper pays: the chosen store's total with its fee (or the split's), else the catalog total.
+ * The one number every reply, change line and price tag quotes once delivery is planned.
+ */
+export function payableOf(cart: Pick<Cart, "total" | "delivery">): number {
+  const d = cart.delivery;
+  if (!d) return cart.total;
+  if (d.chosen === "split") return d.split?.total_inr ?? cart.total;
+  return d.offers.find((o) => o.store_id === d.chosen)?.total_inr ?? cart.total;
+}

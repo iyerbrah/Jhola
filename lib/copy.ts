@@ -118,6 +118,8 @@ export const COPY = {
 
   // Group cart.
   groupInvite: "Send this to friends: they add their wishes, I pack one jhola.",
+  groupAdded: (names: string) => `${names} added to the jhola`,
+  groupChanged: "Your friends changed the jhola",
   groupAddPlaceholder: "What should I add for you?",
   groupYourName: "Your name",
   groupShare: "Share with friends",

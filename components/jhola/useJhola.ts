@@ -15,6 +15,8 @@ import {
 } from "@/lib/chat/conversation";
 import type { Action } from "@/lib/chat/session";
 import type { Cart, Session } from "@/lib/cart/types";
+import { COPY } from "@/lib/copy";
+import { diffCarts, isEmptyDiff } from "@/lib/cart/diff";
 import { loadUsual, USUAL_KEY, usualFrom } from "@/lib/chat/usual";
 
 export type { ChatTurnView, Live, Snapshot, TapTurnView, TurnView } from "@/lib/chat/conversation";
@@ -198,9 +200,16 @@ export function useJhola() {
   }
 
   /** Group cart: friends' wishes arrived (GroupInvite polls for them). The cart takes the new session and lines. */
+  /** A friend's wish changed the shared cart: it becomes the cart, with a line in the chat saying who and the new total. */
   function groupUpdate(session: Session, cart: Cart) {
     if (isBusy(current.current)) return;
-    dispatch({ type: "open", now: { ...current.current.now, session, cart } });
+    const before = current.current.now;
+    const diff = diffCarts(before.cart, cart);
+    if (isEmptyDiff(diff)) return dispatch({ type: "open", now: { ...before, session, cart } });
+    const had = new Set(before.cart.lines.map((l) => `${l.product.id}:${l.for ?? ""}`));
+    const who = [...new Set(cart.lines.filter((l) => l.for && !had.has(`${l.product.id}:${l.for}`)).flatMap((l) => l.for!.split(" & ")))].filter((n) => n !== "everyone");
+    const text = who.length ? COPY.groupAdded(who.join(", ")) : COPY.groupChanged;
+    dispatch({ type: "tap", id: newId(), text, result: { session, cart, checks: before.checks, note: [], diff, meta: { ms: 0 } } });
   }
 
   return {

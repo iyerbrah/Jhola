@@ -7,6 +7,8 @@ import { Tile } from "./tiles";
 /** At most this many tiles drop in one go (40 ms apart); the rest simply appear. */
 const MAX_ANIMATED = 12;
 const STAGGER_MS = 40;
+/** One drop (globals.css .pack-drop). */
+const DROP_MS = 300;
 /** Tiles shown peeking out of the bag. */
 const SHOWN = 14;
 
@@ -30,12 +32,25 @@ export function PackingBag({ lines, label }: { lines: Line[]; label: string }) {
     const fresh = keys.filter((k) => !before.has(k));
     seen.current = new Set(keys);
     if (!fresh.length) return;
+    const dropping = fresh.slice(-MAX_ANIMATED);
     setDelays((d) => {
       const next = new Map(d);
-      fresh.slice(-MAX_ANIMATED).forEach((k, i) => next.set(k, i * STAGGER_MS));
+      dropping.forEach((k, i) => next.set(k, i * STAGGER_MS));
       return next;
     });
     setBump((b) => b + 1);
+    // A tile starts hidden until its drop ends. Where animations don't run (a background tab, a paused
+    // renderer), animationend never comes: settle every tile anyway once the drops should be over.
+    // Not cleared when more lines arrive: each batch settles its own tiles.
+    window.setTimeout(
+      () =>
+        setDelays((d) => {
+          const next = new Map(d);
+          dropping.forEach((k) => next.delete(k));
+          return next;
+        }),
+      DROP_MS + dropping.length * STAGGER_MS + 200,
+    );
   }, [lines]);
 
   if (!lines.length) return null;

@@ -22,6 +22,7 @@ import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
 import { checksFor, finishCart, occasionTopUp } from "./pipeline";
 import { detectOccasion } from "../cart/occasions";
+import { fixWhen, whenIn } from "../lang";
 
 /** Words a sentence uses to say it changed the cart. */
 const CLAIMS_CHANGE =
@@ -425,7 +426,7 @@ export function memberOf(message: string): string | null {
 function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: string, newCart: boolean): Brief | Refusal {
   const next: Brief = { ...b, rules: [...b.rules] };
   const member = memberOf(message);
-  if (a.summary) next.summary = a.summary;
+  if (a.summary) next.summary = fixWhen(a.summary, whenIn(message));
   if (a.shopping_list) next.plan = a.shopping_list.slice(0, 16);
   if (a.people != null) next.people = a.people;
   if (a.budget_inr != null) next.budget_inr = a.budget_inr === 0 ? null : a.budget_inr;
