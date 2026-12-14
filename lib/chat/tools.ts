@@ -21,6 +21,7 @@ import { avoidOf, NeedSchema, OCCASIONS, preferOf, QUALITIES, ROLES, RULE_KINDS,
 import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
 import { checksFor, finishCart, occasionTopUp } from "./pipeline";
+import { detectOccasion } from "../cart/occasions";
 
 /** Words a sentence uses to say it changed the cart. */
 const CLAIMS_CHANGE =
@@ -435,6 +436,10 @@ function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: st
   if (a.assumptions) next.assumptions = a.assumptions;
   if (a.kids != null) next.kids = a.kids === 0 ? null : Math.min(a.kids, next.people ?? a.kids);
   if (a.occasion) next.occasion = a.occasion;
+  // The shopper's own words name the occasion ("movie night", "puja") even when the model leaves it out:
+  // code sets it when there's a head count (hosting, not "sprite for movie night"), so the first build gets
+  // the occasion's essentials (ice, cups, a second drink).
+  else if (!b.occasion && !member && next.people != null) next.occasion = detectOccasion(message) ?? next.occasion ?? null;
   if (a.urgency) next.urgency = a.urgency;
   else if (URGENT.test(message) && !member) next.urgency = "now";
   if (a.diet && member && a.diet !== (b.diet ?? "any")) {

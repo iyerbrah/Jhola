@@ -105,8 +105,13 @@ const dip: TemplateLine = {
   role: "extra", why: "one dip per 5 people", prefer: "dip", essential: "dips",
 };
 const cola = (adult: number, kid: number): TemplateLine => ({
-  id: "cola", group: "drinks", label: "Cola", kind: "soft_drink", unit: "ml", amount: { adult, kid, step: 750 },
-  role: "core", why: "half the cold drinks", prefer: "cola", essential: "drinks", matches: COLA,
+  id: "cola", group: "drinks", label: "Coke", kind: "soft_drink", unit: "ml", amount: { adult, kid, step: 750 },
+  role: "core", why: "half the cold drinks", brand: "coca cola", prefer: "coca-cola", essential: "drinks", matches: /cola|coke|pepsi|campa/i,
+});
+/** The desi cola next to the Coke: what a movie night or a party in India pours. */
+const thumsUp = (adult: number, kid: number): TemplateLine => ({
+  id: "thums-up", group: "drinks", label: "Thums Up", kind: "soft_drink", unit: "ml", amount: { adult, kid, step: 750 },
+  role: "core", why: "the other half, a second flavour", brand: "thums up", essential: "drinks", matches: /thums/i,
 });
 const lemon = (adult: number, kid: number): TemplateLine => ({
   id: "lemon-soda", group: "drinks", label: "Lemon soda", kind: "soft_drink", unit: "ml", amount: { adult, kid, step: 750 },
@@ -122,7 +127,7 @@ export const TEMPLATES: Record<Occasion, OccasionTemplate> = {
     essentials: ["drinks", "dips", "ice", "cups", "plates", "tissues"],
     lines: [
       cola(250, 150),
-      lemon(250, 150),
+      thumsUp(250, 150),
       { id: "chips", group: "snacks", label: "Chips", kind: "chips", unit: "g", amount: { adult: 30, kid: 25, step: 50 }, role: "core", why: "chips and namkeen, 60 g a head" },
       { id: "namkeen", group: "snacks", label: "Namkeen", kind: "namkeen", unit: "g", amount: { adult: 30, kid: 15, step: 50 }, role: "core", why: "something desi with the chips" },
       { id: "popcorn", group: "snacks", label: "Popcorn", kind: "popcorn", unit: "g", amount: { adult: 25, kid: 20, step: 70 }, role: "core", why: "it's a movie" },
@@ -141,7 +146,7 @@ export const TEMPLATES: Record<Occasion, OccasionTemplate> = {
     essentials: ["drinks", "dips", "ice", "cups", "plates", "tissues"],
     lines: [
       cola(300, 200),
-      lemon(300, 200),
+      thumsUp(300, 200),
       { id: "soda", group: "drinks", label: "Soda water", kind: "soda_water", unit: "ml", amount: { adult: 200, kid: 0, step: 750 }, role: "extra", why: "for mixing" },
       { id: "chips", group: "snacks", label: "Chips", kind: "chips", unit: "g", amount: { adult: 30, kid: 20, step: 50 }, role: "core", why: "for the table" },
       { id: "namkeen", group: "snacks", label: "Namkeen", kind: "namkeen", unit: "g", amount: { adult: 30, kid: 15, step: 50 }, role: "core", why: "something desi" },
@@ -292,7 +297,7 @@ export function suggestedRules(occasion: Occasion): Rule[] {
  */
 export function occasionGuide(): string {
   return `OCCASIONS: set brief.occasion (movie_night, house_party, puja, overnight_guests, kids_birthday) and brief.kids; people counts everyone. Write totals (per_person false): adults x adult amount + kids x kid amount.
-- movie_night: soft_drink in 2 flavours (cola + lemon soda), 500 ml/adult, 300 ml/kid in all; chips + namkeen 60 g/head; popcorn 25 g/head; a dip (mayonnaise "dip") per 5; ice 1 kg per 6; disposable_cups_plates: cups 2/head, plates 1/head; tissues 1 pack per 10.
+- movie_night: soft_drink in 2 kinds, by default Coke (brand "coca cola") + Thums Up (brand "thums up") unless the shopper names others, 500 ml/adult, 300 ml/kid in all; chips + namkeen 60 g/head; popcorn 25 g/head; a dip (mayonnaise "dip") per 5; ice 1 kg per 6; disposable_cups_plates: cups 2/head, plates 1/head; tissues 1 pack per 10.
 - house_party: same, drinks 600 ml/adult, plus soda_water, frozen_snacks 100 g/adult, ice 1 kg per 4, cups 3/head.
 - puja: agarbatti, camphor (candles_matches), pooja_items, coconut, sweets 50 g/head, banana 1/head, dry_fruits; offer No onion/No garlic rules and veg, don't impose them.
 - kids_birthday: cake 60 g/head, candles, party_supplies, juice + flavoured_milk for kids, soft_drink for adults, chips, cups and plates 2/head, tissues.

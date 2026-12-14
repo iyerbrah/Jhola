@@ -75,7 +75,7 @@ describe("servings", () => {
     const mixed = byId(servings("movie_night", 6, 4));
     // 500 ml a head in two flavours, each rounded up to 750 ml bottles: 2500 -> 3000; (1500 + 600) -> 2250.
     expect(adults.cola.amount).toBe(3000);
-    expect(adults["lemon-soda"].amount).toBe(3000);
+    expect(adults["thums-up"].amount).toBe(3000);
     expect(mixed.cola.amount).toBe(2250);
     expect(mixed.namkeen.amount).toBeLessThan(adults.namkeen.amount);
     // Head-count lines don't care who's a kid: 10 heads either way.
@@ -89,7 +89,7 @@ describe("servings", () => {
 
   it("movie night has two drink flavours, dips, ice and disposables", () => {
     const kinds = servings("movie_night", 10).map((x) => `${x.kind}:${x.prefer ?? x.brand ?? ""}`);
-    expect(kinds).toEqual(expect.arrayContaining(["soft_drink:cola", "soft_drink:sprite", "mayonnaise:dip", "ice:", "disposable_cups_plates:cups", "disposable_cups_plates:plates", "tissues:napkins"]));
+    expect(kinds).toEqual(expect.arrayContaining(["soft_drink:coca-cola", "soft_drink:thums up", "mayonnaise:dip", "ice:", "disposable_cups_plates:cups", "disposable_cups_plates:plates", "tissues:napkins"]));
   });
 
   it("kid-only lines appear only with kids", () => {
@@ -133,7 +133,7 @@ describe("servings", () => {
 describe("occasionGuide", () => {
   it("is compact, names every occasion and carries the one-question rule", () => {
     const g = occasionGuide();
-    expect(g.length).toBeLessThanOrEqual(1200);
+    expect(g.length).toBeLessThanOrEqual(1300);
     for (const o of OCCASIONS) expect(g).toContain(o);
     expect(g).toContain("Ask at most one question, only if the head count or budget is missing; otherwise build and state assumptions.");
   });
@@ -183,7 +183,7 @@ describe("missingNeeds", () => {
   });
 
   it("adds both flavours to a cart with no drinks, and nothing when the basics are covered", () => {
-    expect(missingNeeds("movie_night", cart([]), [], 10).filter((x) => x.kind === "soft_drink").map((x) => x.id)).toEqual(["cola", "lemon-soda"]);
+    expect(missingNeeds("movie_night", cart([]), [], 10).filter((x) => x.kind === "soft_drink").map((x) => x.id)).toEqual(["cola", "thums-up"]);
     expect(missingNeeds("movie_night", fullMovieNight(), [], 10)).toEqual([]);
   });
 
@@ -205,8 +205,8 @@ describe("missingNeeds", () => {
     const needs = servings("movie_night", 10);
     const solved = solveFor(needs, 10);
     const of = (id: string) => solved.lines.find((l) => l.need_id === id)?.product;
-    expect(of("cola")!.name).toMatch(/cola/i);
-    expect(of("lemon-soda")!.brand).toBe("Sprite");
+    expect(of("cola")!.name).toBe("Coca-Cola");
+    expect(of("thums-up")!.brand).toBe("Thums Up");
     expect(of("dip")!.name).toMatch(/dip/i);
     expect(of("tissues")!.name).toMatch(/napkin/i);
     expect(essentialsCheck("movie_night", solved, needs).missing.map((m) => m.label)).toEqual([]);
