@@ -58,12 +58,14 @@ export function getClient(): OpenAI {
 }
 
 /**
- * The model the agent runs on: gpt-5.4-mini, through OpenRouter by default.
+ * The model the agent runs on: GPT-6 Luna, through OpenRouter by default. It was picked from the
+ * cost / quality frontier (evals/frontier/final): as many chats passed as gpt-5.4-mini, more carts
+ * ready to order, at about a ninth of the cost per turn.
  * Each provider has its own model setting, so switching LLM_PROVIDER is the only change needed.
  */
 export function modelName(): string {
-  if (isOpenRouter()) return process.env.OPENROUTER_MODEL || "openai/gpt-5.4-mini";
-  return process.env.OPENAI_MODEL || "gpt-5.4-mini";
+  if (isOpenRouter()) return process.env.OPENROUTER_MODEL || "openai/gpt-6-luna";
+  return process.env.OPENAI_MODEL || "gpt-6-luna";
 }
 
 /**

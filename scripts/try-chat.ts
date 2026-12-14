@@ -4,7 +4,7 @@
  * the change list for edits, and the time, steps and cost of each turn.
  *
  * Run: npm run try:chat -- "stuff for pasta night for 4, vegetarian, around ₹600" "make it 6 people"
- * Costs about ₹0.3-1 ($0.004-0.01) per message on gpt-5.4-mini.
+ * Costs about ₹0.1 ($0.001) per message on GPT-6 Luna, the default.
  */
 import { createMemorySearch } from "../lib/search";
 import { catalog, catalogIndex } from "../lib/catalog";

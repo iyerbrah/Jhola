@@ -86,5 +86,53 @@
     "passed": 16
    }
   }
+ },
+ {
+  "ran_at": "2026-12-13T18:43:06.387Z",
+  "model": "openai/gpt-6-luna",
+  "commit": "84e61fc",
+  "note": "Production model, picked by Ram from the frontier: GPT-6 Luna (same passes as gpt-5.4-mini, more carts ready, about a ninth of the cost)",
+  "scenarios": 123,
+  "passed": 107,
+  "ready_to_order": 0.947,
+  "task_success": 0.87,
+  "rule_breaks": 0,
+  "rules_held": 0.966,
+  "budget_kept": 0.923,
+  "collateral_free": 1,
+  "asked_well": 0.8571428571428571,
+  "cost_per_turn_usd": 0.000915,
+  "latency_p50_ms": 4009,
+  "spent_usd": 0.197,
+  "by_theme": {
+   "build": {
+    "scenarios": 38,
+    "passed": 37
+   },
+   "diet": {
+    "scenarios": 12,
+    "passed": 10
+   },
+   "money": {
+    "scenarios": 7,
+    "passed": 7
+   },
+   "edit": {
+    "scenarios": 27,
+    "passed": 24
+   },
+   "talk": {
+    "scenarios": 10,
+    "passed": 9
+   },
+   "voice": {
+    "scenarios": 10,
+    "passed": 8
+   },
+   "limits": {
+    "scenarios": 19,
+    "passed": 12
+   }
+  }
  }
 ]

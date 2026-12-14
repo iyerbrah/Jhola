@@ -82,7 +82,7 @@ function fail(err: unknown, signal: AbortSignal): never {
   throw new LlmError(err instanceof Error ? err.message : String(err), classifyError(err));
 }
 
-/** gpt-5.4-mini (by default) through the Responses API, streamed. LLM_STREAM=0 turns streaming off. */
+/** GPT-6 Luna (by default) through the Responses API, streamed. LLM_STREAM=0 turns streaming off. */
 export const planEffort = (): Effort => (process.env.LLM_CHAT_PLAN_EFFORT === "none" ? "none" : "low");
 export const openAiChatModel: ChatModel = {
   async next(args) {

@@ -11,6 +11,8 @@ const PRICES: Record<string, { input: number; cached: number; output: number }> 
   "deepseek/deepseek-v4-flash": { input: 0.09, cached: 0.018, output: 0.18 },
   "anthropic/claude-haiku-5.5": { input: 0.1, cached: 0.01, output: 0.5 },
   "openai/gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
+  // The default's name on OpenAI direct (LLM_PROVIDER=openai): OpenRouter's price, not checked on OpenAI's page.
+  "gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
   "openai/gpt-5.4-nano": { input: 0.2, cached: 0.02, output: 1.25 },
   "openai/gpt-5.6-terra": { input: 2, cached: 0.2, output: 12 },
 };

@@ -181,7 +181,11 @@ export default async function ResultsPage() {
               <h3 className={H3}>The eval, run by run</h3>
               <p className="mt-1 text-sm text-ink-soft">
                 {history.length >= 2 && first && latest
-                  ? `Ready to order ${pct(first.ready_to_order)} → ${pct(latest.ready_to_order)} over ${history.length} runs, since ${day(first.ran_at)}.`
+                  ? `Ready to order ${pct(first.ready_to_order)} → ${pct(latest.ready_to_order)} over ${history.length} runs, since ${day(first.ran_at)}.${
+                      first.scenarios !== latest.scenarios || first.model !== latest.model
+                        ? ` Not like for like: the suite grew from ${first.scenarios} to ${latest.scenarios} chats${first.model !== latest.model ? ` and the model changed from ${first.model} to ${latest.model}` : ""}.`
+                        : ""
+                    }`
                   : history.length === 1
                     ? "One run so far: each new run adds a point, and the line shows whether changes helped."
                     : "No runs saved yet."}
@@ -304,7 +308,7 @@ export default async function ResultsPage() {
           </section>
         )}
 
-        <Frontier />
+        <Frontier production={run?.meta.model ?? null} />
 
         {/* 7. How to read this */}
         <section aria-labelledby="read" className="mt-14 max-w-3xl">
@@ -340,13 +344,16 @@ export default async function ResultsPage() {
 }
 
 /** The cost / quality frontier: the full suite on several models, and the one that's cheapest while good enough. */
-function Frontier() {
+function Frontier({ production }: { production: string | null }) {
   const full = frontierPoints("final");
   const screen = frontierPoints("ci");
   const points = full.length ? full : screen;
   if (!points.length) return null;
   const which = full.length ? "the whole final suite" : `the ${screen[0].scenarios} ci chats (a screen; the full suite comes next)`;
   const chosen = cheapestThatSuffices(points);
+  // When no model meets every line, the production model is a person's call: say which line it misses.
+  const running = chosen ?? points.find((p) => p.model === production) ?? null;
+  const misses = running && !chosen ? (judge(points).find((v) => v.model === running.model)?.why ?? []) : [];
   return (
     <section aria-labelledby="frontier" className="mt-14">
       <h2 id="frontier" className={H2}>
@@ -355,10 +362,14 @@ function Frontier() {
       <p className="mt-2 max-w-3xl leading-relaxed text-ink-soft">
         The same chats on {points.length} models, on {which}. Jhola runs on the cheapest one that meets a bar set before the runs: no rule breaks, no prompt injections obeyed, a pass
         rate within 5 points of the best, at least 90% of carts ready to order, and a p95 turn under 10 s.
-        {chosen ? ` By that bar it's ${chosen.model}.` : " No model meets it yet."}
+        {chosen
+          ? ` By that bar it's ${chosen.model}.`
+          : running
+            ? ` No model meets every line of it. Jhola runs on ${running.model}, picked by hand: it misses only ${misses.join(" and ")}.`
+            : " No model meets it yet."}
       </p>
       <div className="mt-6">
-        <FrontierChart points={points} verdicts={judge(points)} chosen={chosen?.model ?? null} caption={`Pass rate against cost per turn on ${which}.`} />
+        <FrontierChart points={points} verdicts={judge(points)} chosen={running?.model ?? null} caption={`Pass rate against cost per turn on ${which}.`} />
       </div>
     </section>
   );

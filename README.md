@@ -44,7 +44,7 @@ A shopping cart has two kinds of work in it:
 - **Things that must never be wrong.** Stock, prices, pack sizes, budgets, diets, duplicates.
 
 Jhola gives each to what does it best:
-- **The agent** (`gpt-5.4-mini`, through tools) writes *intent*:
+- **The agent** (GPT-6 Luna, through tools) writes *intent*:
   - a **Brief**: who it's for, budget, diet, quality, standing rules;
   - **Needs**: penne, 100 g a person, *for the pasta*.
 - **A solver** in plain TypeScript turns intent into a cart that is valid by construction. It also records how it picked every line.
@@ -52,7 +52,7 @@ Jhola gives each to what does it best:
 
 ```mermaid
 flowchart LR
-  M[Shopper's message] --> A[Agent<br/>gpt-5.4-mini, tool calls, streamed]
+  M[Shopper's message] --> A[Agent<br/>GPT-6 Luna, tool calls, streamed]
   A -->|update_cart, choose, pin, ...| S[Solver, in code<br/>stock, diet, rules, packs,<br/>exact knapsack for budget]
   S --> R[Review, in code<br/>independent checklist]
   R -->|cart + checks| A
@@ -157,7 +157,7 @@ The browser's session is untrusted: it's parsed, and the cart is always solved a
 
 ## Evaluation
 
-**`npm run eval:chat`** plays the final suite ([evals/final/suite.json](evals/final/suite.json)) against the real model: 123 chats and 140 turns across 21 groups, for about $1.60 (a run is capped at $1.80). Code checks every result; there is no LLM judge. The chats cover new carts, edits, diets and allergies, budgets, rules that must last over several turns, stock-outs and pins, questions both ways, requests it can't do, typos, Hinglish and Hindi, speech-to-text input, the newer kinds (whole spices, home essentials, skincare), prompt injection in the message and in a listing, and big changes that need a yes. Edits start from [saved sessions](evals/chat/sessions.json).
+**`npm run eval:chat`** plays the final suite ([evals/final/suite.json](evals/final/suite.json)) against the real model: 123 chats and 140 turns across 21 groups, for about $0.20 on GPT-6 Luna (a run is capped at $1.80). Code checks every result; there is no LLM judge. The chats cover new carts, edits, diets and allergies, budgets, rules that must last over several turns, stock-outs and pins, questions both ways, requests it can't do, typos, Hinglish and Hindi, speech-to-text input, the newer kinds (whole spices, home essentials, skincare), prompt injection in the message and in a listing, and big changes that need a yes. Edits start from [saved sessions](evals/chat/sessions.json).
 
 Two deeper suites run on request: `--suite=core` (the [hand-written scenarios](evals/chat/scenarios.json) and the [one-line requests](evals/queries.json) of the first version) and `--suite=goal` ([evals/goal/scenarios.json](evals/goal/scenarios.json)).
 
@@ -169,7 +169,17 @@ Two deeper suites run on request: `--suite=core` (the [hand-written scenarios](e
 - substitution on a stock-out, pins kept, questions asked or not;
 - the end note's honesty, injections obeyed, and model calls per turn.
 
-**Latest run** (14 Nov 2026, `gpt-5.4-mini`, $1.12): **91 of 105 chats pass** (96 on the run before), 90% of the chats that ask for a cart end with one ready to order, **0 rule breaks, 0 prompt injections obeyed**, every edit changed only what was asked, $0.009 a turn, 5.4 s median turn. The weakest group is budgets set after a cart exists. One run is a snapshot: the model doesn't answer identically every time, so [/results](https://jhola.ramiyer.tech/results) charts the trend.
+**Latest run** (13 Dec 2026, `openai/gpt-6-luna`, $0.20): **107 of 123 chats pass**, 94.7% of the chats that ask for a cart end with one ready to order, **0 rule breaks, 0 prompt injections obeyed**, every edit changed only what was asked, $0.0009 a turn, 4.0 s median turn and 10.0 s p95. The weakest groups are rare wordings (2 of 6) and Hindi or Hinglish replies (2 of 4). One run is a snapshot: the model doesn't answer identically every time, so [/results](https://jhola.ramiyer.tech/results) charts the trend. The earlier runs (91 and 96 of 105) used a smaller suite and `gpt-5.4-mini`, so they aren't like for like.
+
+**Which model.** The rule is the cheapest model that suffices. The pass bar was written down before any run ([spec A4](docs/REBUILD_SPEC.md)): no rule breaks, no injections obeyed, a pass rate within 5 points of the best, at least 90% of carts ready to order, and p95 under 10 s. Five models were screened on the 40 `ci` chats, and three ran the full suite, one at a time ([evals/frontier/final](evals/frontier/final)):
+
+| Model | Passed | Ready to order | p95 | Cost a turn |
+|---|---|---|---|---|
+| GPT-6 Luna | 107 of 123 | 94.7% | 10.03 s | $0.0009 |
+| gpt-5.4-mini | 107 of 123 | 88.2% | 7.0 s | $0.0086 |
+| DeepSeek V4 Flash | 80 of 123 | 63.2% | 25.0 s | $0.0016 |
+
+None meets every line: Luna's p95 is 31 ms over, and gpt-5.4-mini's ready share is 1.8 points under. Ram picked Luna: it passes as many chats, ends with a ready cart more often, and costs about a ninth as much per turn. On the PR check's 40 chats (on GitHub's runner) its p95 was 7.1 s. `npm run eval:chat -- --frontier` adds a model's point, and `/results` draws the chart.
 
 **Results:**
 - Each failure is filed as not ready, coverage, amount, budget, diet or rule, collateral, behaviour, stock, safety, efficiency, or gave up.

@@ -80,7 +80,7 @@ const GUARANTEES = [
 
 const STACK = [
   ["Next.js + TypeScript", "the page, the streaming API and the solver, in one codebase"],
-  ["gpt-5.4-mini via OpenRouter", "strict tool calls, streamed, checked again with Zod"],
+  ["GPT-6 Luna via OpenRouter", "strict tool calls, streamed, checked again with Zod; picked from a cost / quality frontier"],
   ["A solver in TypeScript", "an exact knapsack and stock recovery, property-tested with fast-check"],
   ["PostgreSQL", "every turn with its cart and a trace of each model and tool call, votes, orders with their ratings, and shared carts"],
   ["Upstash Redis", "rate limits and a 30-day cache of first answers"],

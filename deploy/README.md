@@ -7,7 +7,7 @@ Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate)
                      │  sets X-Real-IP, caps /api/chat, /api/solve and /api/share per address
                      ▼
                    Next.js on 127.0.0.1:3000 (systemd service "jhola", user "jhola")
-                     ├──▶ OpenRouter (openai/gpt-5.4-mini)
+                     ├──▶ OpenRouter (openai/gpt-6-luna)
                      ├──▶ Upstash Redis (HTTPS): rate limits, first-answer cache
                      └──▶ PostgreSQL on 127.0.0.1:5432: request log, votes, orders, shared carts
 ```
@@ -255,7 +255,7 @@ sudo -u jhola nano /opt/jhola/shared/.env.production.local
 SITE_URL=https://jhola.ramiyer.tech
 LLM_PROVIDER=openrouter
 OPENROUTER_API_KEY=
-OPENROUTER_MODEL=openai/gpt-5.4-mini
+OPENROUTER_MODEL=openai/gpt-6-luna
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ADMIN_KEY=

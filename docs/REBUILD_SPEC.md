@@ -213,3 +213,12 @@ Written here so the resume and portfolio don't drift again. Each is filled in fr
 - "Code scorer agrees with human labels on X/30 (κ = Y)" → `evals/human/agreement.json`, only if Ram labels
 - "Per-PR eval gate with a measured tolerance" → `eval.yml`, `baseline.json`
 - Operator metrics (AOV, cost per order…) are quoted only from `/ops` on real traffic with n, never from eval traffic.
+
+**Filled in (14 Dec 2026), each from a committed file:**
+- Final suite: **107/123 chats pass on GPT-6 Luna, 0 rule breaks, 0 injections obeyed, 94.7% of carts ready to order** → `evals/chat/results/latest-final.json` (run of 13 Dec, commit `84e61fc`). The suite grew from 105 to 123 chats and the model changed, so it is not like for like with 91/105.
+- Budget group: **7/7** (was 3/7 on 14 Nov) → same file, `summary.by_group.budget`. The budget code changed and so did the model, so the gain can't be credited to either alone.
+- p95 turn latency: **10.03 s** on the full suite (was 11.6 s), and 7.1 s on the 40 `ci` chats in the PR check → `latest-final.json`; the PR comment on #29.
+- Cost/quality frontier: **3 models on the full suite, 5 on the `ci` screen**, with the pass bar written before the runs → `evals/frontier/final/*.json`, `evals/frontier/ci/*.json`. Luna costs $0.0009 a turn against gpt-5.4-mini's $0.0086 for the same 107 passes.
+- Per-PR eval gate: **baseline committed** (39/40 on GPT-6 Luna, tolerance one chat) → `evals/chat/baseline.json`, `.github/workflows/eval.yml`.
+- Catalogue: **4,030 products in 330 kinds; 339/339 coverage requests filled** → `data/catalog/report.json`, `npm run catalog:coverage`.
+- Human agreement: not measured (no labels yet), so no claim.
