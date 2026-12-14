@@ -16,10 +16,12 @@ import { describeDiff, diffCarts, isEmptyDiff } from "../cart/diff";
 import { namesWord, preferScore, qualityScore } from "../cart/quality";
 import { planAmountMismatches, planCoverage, review } from "../cart/review";
 import { fenceCatalogText, safeProductText } from "../cart/safety";
-import { blockedBy, picksOf, solve } from "../cart/solve";
-import { avoidOf, NeedSchema, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
+import { blockedBy, blockedForNeed, picksOf, solve } from "../cart/solve";
+import { avoidOf, NeedSchema, OCCASIONS, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, URGENCIES, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
 import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
+import { checksFor, finishCart, occasionTopUp } from "./pipeline";
+import { detectOccasion } from "../cart/occasions";
 
 /** Words a sentence uses to say it changed the cart. */
 const CLAIMS_CHANGE =
@@ -67,6 +69,8 @@ export type ChatState = {
   offers?: Map<string, string[]>;
   /** The last update_cart offered close calls: code doesn't end the turn until the agent has seen them. */
   offeredNow?: boolean;
+  /** The agent was asked once this turn to fill an unused budget. */
+  fillAsked?: boolean;
   /** At most this many needs are offered as close calls in a turn (default MAX_OFFERS). */
   maxOffers?: number;
   emit?: (e: ChatEvent) => void;
@@ -107,6 +111,12 @@ const needProps = {
   prefer: { type: ["string", "null"], description: "Words that narrow the kind (fresh cream, curry cut, whole wheat), else null." },
   why: { type: "string", description: "A few words: for the sauce." },
   confidence: { type: "string", enum: ["sure", "guess"], description: "guess when you assumed the amount." },
+  brand: {
+    type: ["string", "null"],
+    description: "The brand the shopper named for this item (coke, thums up, maggi, lays, amul), else null. Code picks only that brand when it's in stock. One brand per need: \"coke and thums up\" is two needs.",
+  },
+  for: { type: ["string", "null"], description: "Group cart: the member who asked for it (the name in [From Name]), else null for the host." },
+  diet: nullable({ type: "string", enum: [...DIETS], description: "Group cart: that member's own diet, for their needs only (never the host's brief diet), else null." }),
 };
 const ruleProps = obj({
   kind: { type: "string", enum: [...RULE_KINDS] },
@@ -149,6 +159,9 @@ const briefProps = {
     description: "Standing preferences for the whole cart: picked wherever the store has a fitting product, never a reason to leave something out. The whole set after this turn; null leaves it.",
   },
   assumptions: { type: ["array", "null"], items: { type: "string" }, description: "What you assumed, briefly (Assumed 2 people). null leaves them." },
+  kids: { type: ["integer", "null"], description: "How many of the people are children (12 kids and 6 adults: people 18, kids 12). Code counts a child as half a person for food amounts. null leaves it." },
+  occasion: nullable({ type: "string", enum: [...OCCASIONS], description: "The occasion, when the request is one of these. null leaves it." }),
+  urgency: nullable({ type: "string", enum: [...URGENCIES], description: "now: tonight, abhi, jaldi, right now, asap. today: later today. later: no hurry, cheapest is fine. null leaves it." }),
 };
 
 export const TOOL_SPECS = [
@@ -238,6 +251,9 @@ const NeedAdd = z.object({
   prefer: z.string().trim().max(60).nullable(),
   why: z.string().trim().max(60),
   confidence: z.enum(["sure", "guess"]),
+  brand: z.string().trim().toLowerCase().max(40).nullable().default(null).transform((b) => b || null),
+  for: z.string().trim().max(30).nullable().default(null).transform((b) => b || null),
+  diet: z.enum(DIETS).nullable().default(null),
 });
 const Changes = { needs: z.array(NeedAdd).max(30), remove: z.array(z.string().max(32)).max(30) };
 const Rule = z.object({ kind: z.enum(RULE_KINDS), value: z.string().trim().toLowerCase().min(1).max(40), label: z.string().trim().min(1).max(60) });
@@ -258,6 +274,9 @@ const ARGS = {
       .nullable()
       .default(null),
     assumptions: z.array(z.string().trim().min(1).max(120)).max(5).nullable(),
+    kids: z.number().int().min(0).max(50).nullable().default(null),
+    occasion: z.enum(OCCASIONS).nullable().default(null),
+    urgency: z.enum(URGENCIES).nullable().default(null),
     ...Changes,
     done: doneArg,
   }),
@@ -283,8 +302,8 @@ const fail = (output: string, notable = false): ToolResult => ({ ok: false, outp
 
 /** Rebuilds the cart from the session, re-checks it, and tells the shopper's screen. */
 export function resolve(state: ChatState, ctx: ChatCtx): void {
-  state.cart = solve(state.session, ctx);
-  state.checks = review(state.session, state.cart, ctx.index);
+  state.cart = finishCart(state.session, solve(state.session, ctx), ctx.products);
+  state.checks = checksFor(state.session, state.cart, ctx.index);
   state.session = { ...state.session, picks: picksOf(state.cart) };
   state.emit?.({ type: "cart", cart: state.cart, checks: state.checks });
 }
@@ -315,8 +334,9 @@ async function checkKind(kind: string, ctx: ChatCtx): Promise<string | null> {
  */
 /** Words the shopper may use for a kind: its own name and its shopper words ("namak" for salt). */
 function kindWords(kind: string, ctx: ChatCtx): string[] {
-  const p = ctx.products.find((x) => x.sub_category === kind);
-  return [kind.replace(/_/g, " "), ...(p?.search_terms ?? [])];
+  // Every product's words: brand words ("coke", "maggi") are on that brand's own products only.
+  const words = new Set(ctx.products.filter((x) => x.sub_category === kind).flatMap((x) => x.search_terms ?? []));
+  return [kind.replace(/_/g, " "), ...words];
 }
 
 /** Did the shopper name this need in their message ("just one packet of salt")? Then it isn't a pantry extra. */
@@ -343,6 +363,12 @@ async function applyNeedChanges(needs: Need[], c: { needs: z.infer<typeof NeedAd
     const { suggestion, ...rest } = a;
     const i = out.findIndex((n) => n.id === a.id);
     const was = i >= 0 ? out[i] : null;
+    // A group member's new wish is theirs even when the model forgets to say so.
+    const member = memberOf(message);
+    if (member && !rest.for && !was) rest.for = member;
+    // Re-sent without them, a need stays the member's, with their diet.
+    if (!rest.for && was?.for) rest.for = was.for;
+    if (!rest.diet && was?.diet && rest.for === was.for) rest.diet = was.diet;
     if (suggestion && !was) {
       if (suggestions >= 2) {
         problems.push(`need "${a.id}" not applied: at most 2 suggestions per cart`);
@@ -387,8 +413,18 @@ const DIET_TALK = /\b(veg|vegetarian|vegan|jain|non[- ]?veg|meat|chicken|mutton|
 type Refusal = { error: string; notable: boolean };
 const isRefusal = (x: unknown): x is Refusal => typeof x === "object" && x !== null && "error" in x;
 
+/** "abhi chahiye", "jaldi", "right now", "asap": the shopper wants it as soon as possible. */
+const URGENT = /\b(abhi|abhi ke abhi|jaldi|turant|asap|urgent(ly)?|right now|immediately|in \d+ ?min(ute)?s?)\b/i;
+
+/** A group member's wish arrives as "[From Priya] ...": the member's name, or null for the host. */
+export function memberOf(message: string): string | null {
+  const m = /^\s*\[from ([^\]]{1,30})\]/i.exec(message);
+  return m ? m[1].trim() : null;
+}
+
 function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: string, newCart: boolean): Brief | Refusal {
   const next: Brief = { ...b, rules: [...b.rules] };
+  const member = memberOf(message);
   if (a.summary) next.summary = a.summary;
   if (a.shopping_list) next.plan = a.shopping_list.slice(0, 16);
   if (a.people != null) next.people = a.people;
@@ -398,6 +434,17 @@ function briefChanges(b: Brief, a: z.infer<typeof ARGS.update_cart>, message: st
   if (said != null) next.budget_inr = said;
   if (a.quality) next.quality = a.quality;
   if (a.assumptions) next.assumptions = a.assumptions;
+  if (a.kids != null) next.kids = a.kids === 0 ? null : Math.min(a.kids, next.people ?? a.kids);
+  if (a.occasion) next.occasion = a.occasion;
+  // The shopper's own words name the occasion ("movie night", "puja") even when the model leaves it out:
+  // code sets it when there's a head count (hosting, not "sprite for movie night"), so the first build gets
+  // the occasion's essentials (ice, cups, a second drink).
+  else if (!b.occasion && !member && next.people != null) next.occasion = detectOccasion(message) ?? next.occasion ?? null;
+  if (a.urgency) next.urgency = a.urgency;
+  else if (URGENT.test(message) && !member) next.urgency = "now";
+  if (a.diet && member && a.diet !== (b.diet ?? "any")) {
+    return { error: `this message is ${member}'s wish in a group cart: set diet on ${member}'s needs only (need diet), never the brief's diet.`, notable: false };
+  }
   if (a.diet) {
     const diet = a.diet === "any" ? null : a.diet;
     if (b.diet && diet !== b.diet && !DIET_TALK.test(message)) return { error: `the shopper chose ${DIET_LABELS[b.diet]} earlier; keep it unless they ask to change it.`, notable: true };
@@ -453,11 +500,23 @@ function isFoodKind(kind: string, ctx: ChatCtx): boolean {
   return p ? isFood(p) : false;
 }
 
+/** A first build using less than this share of a stated budget takes a quality step up... */
+export const FILL_BELOW = 0.6;
+/** ...when the better picks stay within this share of it. */
+export const FILL_UP_TO = 0.95;
+/** A first cart under this share of its budget goes back to the agent once to fill it. */
+export const FILL_ASK_BELOW = 0.7;
+
 /** How much of the budget the cart uses, for the agent only: a broad request should use most of it. */
 function budgetUse(state: ChatState): string {
   const budget = state.session.brief.budget_inr;
   if (budget == null) return "";
-  return `BUDGET USE: ₹${state.cart.total} of ₹${budget} (${Math.round((state.cart.total / budget) * 100)}%).`;
+  const share = state.cart.total / budget;
+  const use = `BUDGET USE: ₹${state.cart.total} of ₹${budget} (${Math.round(share * 100)}%).`;
+  // Under 80% of what the shopper said they'd spend: the plan is thin, not thrifty.
+  return share < 0.8 && state.session.brief.quality !== "value"
+    ? `${use} That leaves ₹${budget - state.cart.total} unused: unless they asked for cheap, fill it toward 80-95% in this turn (more generous amounts of the main and core items, quality balanced or premium, or one or two fitting extras), never over.`
+    : use;
 }
 
 /**
@@ -526,6 +585,8 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
     case "update_cart": {
       const a = parsed.data as z.infer<typeof ARGS.update_cart>;
       const notes: string[] = [];
+      /** What code added on its own, for the model to know (not problems). */
+      const added: string[] = [];
       let notable = false;
       const peopleBefore = state.session.brief.people;
       // The brief first, so the shopper sees what was understood before the cart.
@@ -546,11 +607,45 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
         const same = (id: string) => {
           const was = before.needs.find((n) => n.id === id);
           const now = next.find((n) => n.id === id);
-          return was && now && was.kind === now.kind && was.prefer === now.prefer && was.label === now.label;
+          return was && now && was.kind === now.kind && was.prefer === now.prefer && was.label === now.label && (was.brand ?? null) === (now.brand ?? null);
+        };
+        // A pin goes when its need becomes another brand or kind ("sprite ki jagah coke": the Sprite pin can't stay).
+        const samePin = (id: string) => {
+          const was = before.needs.find((n) => n.id === id);
+          const now = next.find((n) => n.id === id);
+          return !!(was && now && was.kind === now.kind && (was.brand ?? null) === (now.brand ?? null));
         };
         const choices = Object.fromEntries(Object.entries(state.session.choices ?? {}).filter(([id]) => ids.has(id) && same(id)));
-        state.session = { ...state.session, needs: next, pins: state.session.pins.filter((p) => ids.has(p.need_id)), choices };
+        state.session = { ...state.session, needs: next, pins: state.session.pins.filter((p) => ids.has(p.need_id) && samePin(p.need_id)), choices };
         state.emit?.({ type: "needs", needs: next });
+      }
+      // A first build for an occasion gets what the occasion can't do without (ice, cups, a second drink),
+      // straight away, so the cart is complete without another model call.
+      const firstBuild = (state.start?.needIds?.length ?? 0) === 0;
+      if (firstBuild && state.session.brief.occasion && state.session.needs.length) {
+        const trial = solve(state.session, ctx);
+        const top = occasionTopUp(state.session, trial, ctx.kinds).slice(0, Math.max(0, MAX_NEEDS - state.session.needs.length));
+        if (top.length) {
+          state.session = { ...state.session, needs: [...state.session.needs, ...top] };
+          state.emit?.({ type: "needs", needs: state.session.needs });
+          added.push(`Code added what a ${(state.session.brief.occasion ?? "").replace(/_/g, " ")} needs and the plan left out: ${top.map((n) => n.label).join(", ")}. Keep them unless the shopper says otherwise.`);
+        }
+      }
+      // A first build that leaves most of a stated budget unused ("around ₹600" at ₹290) takes a quality step
+      // up when that still fits: the shopper said what they meant to spend. Kept in the brief, so later edits
+      // don't churn. Never for "value" (they asked for cheap) or over FILL_UP_TO of the budget.
+      if (firstBuild && a.quality !== "value") {
+        const b = state.session.brief;
+        const trial = solve(state.session, ctx);
+        const up = b.quality === "balanced" ? "premium" : null;
+        if (b.budget_inr != null && up && trial.lines.length && trial.total < b.budget_inr * FILL_BELOW) {
+          const better = solve({ ...state.session, brief: { ...b, quality: up } }, ctx);
+          if (better.total > trial.total && better.total <= b.budget_inr * FILL_UP_TO && better.unmet.length <= trial.unmet.length && better.dropped.length <= trial.dropped.length) {
+            state.session = { ...state.session, brief: { ...b, quality: up } };
+            state.emit?.({ type: "brief", brief: state.session.brief });
+            added.push(`The cart used under ${Math.round(FILL_BELOW * 100)}% of the ₹${b.budget_inr} budget, so code set quality to ${up}.`);
+          }
+        }
       }
       // Every shopping-list line must have become a need: a planned item is never silently left out.
       if (a.shopping_list) {
@@ -565,7 +660,13 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
           checks.push(`people is now ${state.session.brief.people}, but no ticked food need is per_person, so no amount changed: update amounts (send the food needs again with per_person true, or with amounts for ${state.session.brief.people})`);
         }
       }
-      const result = changed(state, ctx, notes.length ? "Applied what was valid." : "Cart updated.");
+      const result = changed(state, ctx, [notes.length ? "Applied what was valid." : "Cart updated.", ...added].join("\n"));
+      // A first cart that still leaves most of a stated budget unused goes back to the agent once to fill it.
+      const budget = state.session.brief.budget_inr;
+      if (firstBuild && a.done && budget != null && state.session.brief.quality !== "value" && !state.fillAsked && state.cart.lines.length && state.cart.total < budget * FILL_ASK_BELOW) {
+        state.fillAsked = true;
+        checks.push(`the cart is ₹${state.cart.total} of the ₹${budget} budget (${Math.round((state.cart.total / budget) * 100)}%): fill it toward 80-95% now with one more update_cart (bigger amounts of the main and core items, or one or two fitting extras), never over, unless the shopper asked for cheap`);
+      }
       const extra = [budgetUse(state), closeCalls(state, ctx)].filter(Boolean).join("\n");
       const output = extra ? `${result.output}\n${extra}` : result.output;
       if (!notes.length && !checks.length) return { ...result, output };
@@ -640,8 +741,12 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
       const needKind = state.session.needs.find((n) => n.id === a.need_id)!.kind;
       if (p.sub_category !== needKind)
         return fail(`${p.name} is ${p.sub_category}, but need "${a.need_id}" is ${needKind}. Change the need's kind with update_cart first, or pin a ${needKind} product.`);
-      const blocked = blockedBy(p, state.session.brief);
-      if (blocked) return fail(`${p.name} breaks "${blocked === "diet" ? DIET_LABELS[state.session.brief.diet!] : blocked}". Pick another, or ask the shopper.`, true);
+      const pinNeed = state.session.needs.find((n) => n.id === a.need_id)!;
+      const blocked = blockedForNeed(p, state.session.brief, pinNeed);
+      if (blocked) {
+        const diet = state.session.brief.diet && blocked === "diet" && blockedBy(p, state.session.brief) ? state.session.brief.diet : pinNeed.diet;
+        return fail(`${p.name} breaks "${blocked === "diet" && diet ? DIET_LABELS[diet] : blocked}". Pick another, or ask the shopper.`, true);
+      }
       state.session = { ...state.session, pins: [...state.session.pins.filter((x) => x.need_id !== a.need_id), { need_id: a.need_id, product_id: p.id, qty: a.qty }] };
       return changed(state, ctx, `Pinned ${p.name} to ${a.need_id}.`);
     }

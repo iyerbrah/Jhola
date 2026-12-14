@@ -144,9 +144,17 @@ const SYNONYMS: Record<string, string[]> = {
   agarbatti: ["agarbatti", "incense"],
   // Ideas -> kinds of product (chocolate is left out on purpose: the agent can search for it by name)
   dessert: ["dessert", "ice", "sweet", "mousse", "brownie", "pastry", "kulfi"],
+  // Party words: ice for drinks, napkins and cups
+  barf: ["ice"],
+  baraf: ["ice"],
+  napkin: ["napkin", "tissue"],
+  serviette: ["napkin", "tissue"],
   sweets: ["sweet", "dessert"],
   snack: ["snack", "namkeen", "chip"],
 };
+
+/** Idea words whose synonyms are other kinds of thing, not other names for one thing. */
+const EXPANDS = new Set(["dessert", "sweet", "snack"]);
 
 /** The catalogue words for a shopper's word ("ande" -> ["egg"]), or none. */
 export const catalogWordsFor = (word: string): string[] => SYNONYMS[word.toLowerCase()] ?? [];
@@ -242,7 +250,9 @@ function groupScore(item: Indexed, group: string[]): number {
     }
     score += best;
   }
-  if (score > 0 && group.some((alt) => item.sub === alt)) score += EXACT_SUB_BONUS;
+  // The bonus is for the shopper's own word, or a phrase synonym: an idea's expansion ("dessert" -> "ice")
+  // must not put ice cubes ahead of ice cream.
+  if (score > 0 && (item.sub === group[0] || (group.length > 1 && !EXPANDS.has(group[0]) && group.some((alt) => item.sub === alt)))) score += EXACT_SUB_BONUS;
   return score;
 }
 

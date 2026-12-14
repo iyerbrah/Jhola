@@ -21,7 +21,8 @@
     "try:chat": "tsx scripts/try-chat.ts",
     "eval:chat": "tsx scripts/eval-chat.ts",
     "postinstall": "npm run --silent catalog:build",
-    "eval:promote": "tsx scripts/eval-promote.ts"
+    "eval:promote": "tsx scripts/eval-promote.ts",
+    "eval:candidates": "tsx scripts/file-candidates.ts"
   },
   "dependencies": {
     "@upstash/ratelimit": "^2.2.0",

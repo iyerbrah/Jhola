@@ -6,7 +6,8 @@ import { blockedBy } from "@/lib/cart/solve";
 import { isSameKind } from "@/lib/cart/kind";
 import type { Brief, Line } from "@/lib/cart/types";
 import { packLabel, type Product } from "@/lib/schema";
-import { count, rupees, rupeesExact, secs, usd } from "../format";
+import { COPY } from "@/lib/copy";
+import { cleanName, count, formatInr as rupees, rupeesExact, secs, usd } from "../format";
 import { Sheet } from "../Sheet";
 import { StarRating } from "./StarRating";
 import { button, FIELD_ERROR, INPUT, LABEL } from "../ui";
@@ -23,7 +24,7 @@ export function PickSheet({ line, brief, products, onPick, onClose }: { line: Li
           .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name))
       : null;
   return (
-    <Sheet open={!!line} onClose={onClose} title={line ? `Swap ${line.product.name}` : "Swap"}>
+    <Sheet open={!!line} onClose={onClose} title={line ? `${COPY.swap}: ${cleanName(line.product)}` : COPY.swap}>
       {line && (
         <>
           <p className="text-ink-soft">
@@ -34,7 +35,7 @@ export function PickSheet({ line, brief, products, onPick, onClose }: { line: Li
               Loading other options…
             </p>
           )}
-          {options?.length === 0 && <p className="mt-3 text-ink-soft">Nothing else of this kind fits and is in stock.</p>}
+          {options?.length === 0 && <p className="mt-3 text-ink-soft">{COPY.swapNone}</p>}
           <ul className="mt-3 divide-y divide-line">
             {(options ?? []).map((p) => {
               const diff = p.price - line.product.price;
@@ -42,7 +43,7 @@ export function PickSheet({ line, brief, products, onPick, onClose }: { line: Li
                 <li key={p.id}>
                   <button type="button" onClick={() => onPick(p)} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-3 text-left hover:bg-sign-soft">
                     <span className="min-w-0">
-                      <span className="block font-semibold">{p.name}</span>
+                      <span className="block font-semibold">{cleanName(p)}</span>
                       <span className="block text-sm text-ink-soft">
                         {p.brand}, {packLabel(p)}
                       </span>
@@ -65,13 +66,13 @@ export function PickSheet({ line, brief, products, onPick, onClose }: { line: Li
 }
 
 /**
- * The thank-you popup after "Looks good, I'm done": the order (already logged), then stars, a comment and a
+ * The thank-you popup after "Pack my jhola": the order (already logged), then stars, a comment and a
  * first name, shown on the public History page. A star counts the moment it's tapped; sending adds the rest.
  * Closing it any way starts a new cart.
  */
 export function OrderedSheet({ placed, onDone }: { placed: Placed | null; onDone: () => void }) {
   return (
-    <Sheet open={!!placed} onClose={onDone} title="Your jhola is packed">
+    <Sheet open={!!placed} onClose={onDone} title={COPY.packedTitle}>
       {placed && <ThankYou key={placed.id} placed={placed} onDone={onDone} />}
     </Sheet>
   );
@@ -129,15 +130,15 @@ function ThankYou({ placed, onDone }: { placed: Placed; onDone: () => void }) {
     return (
       <div>
         <p role="status" className="rounded-md bg-sign-soft px-4 py-3 text-lg font-semibold text-sign">
-          {sent === "saved" ? "Thank you! That helps Jhola get better." : rated === "saved" ? "Thanks for the stars." : "No problem."}
+          {sent === "saved" ? COPY.feedbackThanks : rated === "saved" ? COPY.starsThanks : "No problem."}
         </p>
         <button type="button" autoFocus onClick={onDone} className={button("primary", "mt-6 w-full py-3")}>
-          Start a new cart
+          {COPY.newCart}
         </button>
         {(sent === "saved" || rated === "saved") && (
           <p className="mt-4 text-center">
             <Link href="/history" className={button("quiet")}>
-              See it on History
+              {COPY.seeHistory}
             </Link>
           </p>
         )}
@@ -149,36 +150,36 @@ function ThankYou({ placed, onDone }: { placed: Placed; onDone: () => void }) {
     <div>
       <p className="num text-ink-soft">
         Order <span className="font-semibold text-ink">{placed.number}</span>: {placed.items} {placed.items === 1 ? "item" : "items"},{" "}
-        <span className="font-semibold text-ink">{rupees(placed.total)}</span>. It&apos;s a demo, so nothing is bought or charged.
+        <span className="font-semibold text-ink">{rupees(placed.total)}</span>.
       </p>
 
       <form onSubmit={send} className="mt-5 space-y-5 border-t-2 border-sign pt-5">
         <div>
-          <StarRating value={stars} onChange={(n) => void rate(n)} legend="How did Jhola do?" />
+          <StarRating value={stars} onChange={(n) => void rate(n)} legend={COPY.rateLegend} />
           <p role="status" className="mt-1.5 text-sm font-semibold text-sign empty:hidden">
-            {rated === "saved" ? "Saved. Tell us a bit more?" : ""}
+            {rated === "saved" ? COPY.rateMore : ""}
           </p>
           {(rated === "failed" || missing) && (
             <p role="alert" className={`mt-1.5 ${FIELD_ERROR}`}>
-              {missing ? "Pick 1 to 5 stars first." : "Couldn't save that. Tap a star again."}
+              {missing ? COPY.rateFirst : COPY.rateFailed}
             </p>
           )}
         </div>
         <label className="block">
-          <span className={LABEL}>What should Jhola do better?</span>
+          <span className={LABEL}>{COPY.feedbackLabel}</span>
           <textarea
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             maxLength={1000}
             rows={3}
-            placeholder="e.g. right amounts, but it missed the bread"
+            placeholder={COPY.feedbackPlaceholder}
             className={`${INPUT} placeholder:text-ink-soft`}
           />
         </label>
         <label className="block">
-          <span className={LABEL}>Your first name</span>
+          <span className={LABEL}>{COPY.nameLabel}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="given-name" className={INPUT} />
-          <span className="mt-1.5 block text-sm text-ink-soft">Shown with your stars and comment on the public History page. Phone numbers, emails and links are removed.</span>
+          <span className="mt-1.5 block text-sm text-ink-soft">{COPY.nameNote}</span>
         </label>
         {sent === "failed" && (
           <p role="alert" className={FIELD_ERROR}>
@@ -187,10 +188,10 @@ function ThankYou({ placed, onDone }: { placed: Placed; onDone: () => void }) {
         )}
         <div className="flex flex-wrap items-center gap-4">
           <button type="submit" disabled={sent === "saving"} className={button("primary", "flex-1 py-3")}>
-            {sent === "saving" ? "Sending…" : "Send feedback"}
+            {sent === "saving" ? COPY.feedbackSending : COPY.feedbackSend}
           </button>
           <button type="button" onClick={() => setClosing(true)} className={button("quiet")}>
-            Not now
+            {COPY.notNow}
           </button>
         </div>
       </form>

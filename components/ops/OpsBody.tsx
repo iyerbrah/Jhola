@@ -16,7 +16,7 @@ export function OpsBody({ ops }: { ops: Ops }) {
         <h2 id="funnel" className={H2}>
           From message to order
         </h2>
-        <p className="mt-2 text-ink-soft">A run is one chat. It&apos;s ready when its last turn&apos;s cart passes every check; ordered when the shopper presses &ldquo;Looks good, I&apos;m done&rdquo;.</p>
+        <p className="mt-2 text-ink-soft">A run is one chat. It&apos;s ready when its last turn&apos;s cart passes every check; ordered when the shopper presses &ldquo;Pack my jhola&rdquo;.</p>
         <div className="mt-5">
           <StatBoard
             cols={3}

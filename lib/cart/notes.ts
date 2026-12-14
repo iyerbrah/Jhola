@@ -4,7 +4,10 @@
  */
 import { amountLabel, type Cart, type Session } from "./types";
 
-const money = (n: number) => `₹${Math.abs(n)}`;
+/** One rupee format everywhere: ₹1,940. */
+const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
+const money = (n: number) => inr(Math.abs(n));
 
 export function endNote(session: Session, cart: Cart): string[] {
   const { brief, needs } = session;
@@ -33,10 +36,10 @@ export function endNote(session: Session, cart: Cart): string[] {
   for (const s of have) notes.push(`Skipped ${s.label.toLowerCase()}, since you have it.`);
   if (ruled.length) notes.push(`Left out ${list(ruled.map((s) => `${s.label.toLowerCase()} (${s.rule})`))}.`);
   if (cart.dropped.length && brief.budget_inr != null) {
-    notes.push(`Left out ${list(cart.dropped.map((d) => d.label.toLowerCase()))} to stay within ₹${brief.budget_inr}.`);
+    notes.push(`Left out ${list(cart.dropped.map((d) => d.label.toLowerCase()))} to stay within ${inr(brief.budget_inr)}.`);
   }
   if (brief.budget_inr != null && cart.total > brief.budget_inr) {
-    notes.push(`I can't get this under ₹${brief.budget_inr} without removing something the dish needs: the lowest is ₹${cart.floor_inr}.`);
+    notes.push(`I can't get this under ${inr(brief.budget_inr)} without removing something the dish needs: the lowest is ${inr(cart.floor_inr)}.`);
   }
 
   const guessed = needs.filter((n) => n.confidence === "guess" && n.ticked && cart.lines.some((l) => l.need_id === n.id && l.needed));

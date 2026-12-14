@@ -16,6 +16,11 @@ export type Role = (typeof ROLES)[number];
 export const NEED_UNITS = ["g", "ml", "pcs", "pack"] as const;
 export type NeedUnit = (typeof NEED_UNITS)[number];
 
+export const OCCASIONS = ["movie_night", "house_party", "puja", "overnight_guests", "kids_birthday"] as const;
+export type Occasion = (typeof OCCASIONS)[number];
+export const URGENCIES = ["now", "today", "later"] as const;
+export type Urgency = (typeof URGENCIES)[number];
+
 export const RULE_KINDS = ["exclude_kind", "exclude_word", "exclude_brand", "have"] as const;
 
 /**
@@ -64,6 +69,12 @@ export const BriefSchema = z.object({
    * Kept so later turns see what was planned, and shown while the cart is being built.
    */
   plan: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  /** Children among the people (sprint contract). null/absent = unknown; people still counts everyone. */
+  kids: z.number().int().min(0).max(50).nullable().optional(),
+  /** The occasion template the agent recognised, if any (lib/cart/occasions.ts). */
+  occasion: z.enum(OCCASIONS).nullable().optional(),
+  /** How soon: "now" (tonight/abhi/jaldi) favours the fastest store; "later" favours the cheapest. */
+  urgency: z.enum(URGENCIES).nullable().optional(),
 });
 export type Brief = z.infer<typeof BriefSchema>;
 export type Prefer = { labels: (typeof LABELS)[number][]; brands: string[] };
@@ -98,6 +109,12 @@ export const NeedSchema = z.object({
   why: z.string().trim().max(60),
   /** "guess" when the agent assumed the amount; the end note says so. */
   confidence: z.enum(["sure", "guess"]),
+  /** A brand the shopper named ("coke", "thums up", "maggi"): a hard pick within the kind when stocked. */
+  brand: z.string().trim().toLowerCase().min(1).max(40).nullable().optional(),
+  /** Group cart: the member who asked for it ("Priya"). null/absent = the host. */
+  for: z.string().trim().min(1).max(30).nullable().optional(),
+  /** Group cart: that member's diet, a hard filter on this need only. */
+  diet: z.enum(DIETS).nullable().optional(),
 });
 export type Need = z.infer<typeof NeedSchema>;
 
@@ -110,8 +127,18 @@ export const PinSchema = z.object({
 });
 export type Pin = z.infer<typeof PinSchema>;
 
+/** Group cart: a friend who added wishes through the shared link. */
+export const MemberSchema = z.object({
+  name: z.string().trim().min(1).max(30),
+  diet: z.enum(DIETS).nullable(),
+  avoid: z.array(z.enum(CONTAINS)).max(CONTAINS.length).default([]),
+});
+export type Member = z.infer<typeof MemberSchema>;
+
 export const SessionSchema = z.object({
   brief: BriefSchema,
+  /** Group cart members (sprint contract). Absent for a solo cart. */
+  members: z.array(MemberSchema).max(12).optional(),
   needs: z.array(NeedSchema).max(40),
   pins: z.array(PinSchema).max(40),
   /**
@@ -194,6 +221,10 @@ export type Line = {
    * The agent may choose among the compared options. Never set on pins, agent choices or "N different" needs.
    */
   uncertain: boolean;
+  /** Group cart: who asked for it (the need's `for`). */
+  for?: string | null;
+  /** Delivery: the dark store this line ships from when the cart is split. */
+  store_id?: string;
 };
 
 export type UnmetReason = "unknown_kind" | "none_fit_diet" | "out_of_stock" | "pin_breaks_rule";
@@ -213,6 +244,35 @@ export type Cart = {
   floor_inr: number;
   /** "You might have missed": code-picked things that go with the cart, not in it (lib/cart/missed.ts). */
   missed?: Missed[];
+  /** Where it ships from and when (lib/cart/delivery.ts). Absent before delivery planning runs. */
+  delivery?: Delivery;
+};
+
+/** One fictional dark store's offer for this cart. */
+export type StoreOffer = {
+  store_id: string;
+  /** Fictional, neutral: "Gali No. 4 Store". Never a real brand. */
+  name: string;
+  eta_min: number;
+  /** Items total at this store's prices, before the fee. */
+  items_inr: number;
+  /** Small-cart / delivery fee. */
+  fee_inr: number;
+  total_inr: number;
+  /** Counted lines this store can't supply. */
+  missing: string[];
+};
+
+export type Delivery = {
+  offers: StoreOffer[];
+  /** Split across stores when the saving is worth it. */
+  split: { stores: string[]; eta_min: number; total_inr: number } | null;
+  /** The recommendation: a store id, or "split". */
+  chosen: string;
+  /** Why, in one line: "Fastest: Store A in 12 min for ₹1,940. Save ₹160 with Store B in 35 min." */
+  decision: string;
+  /** The runner-up the decision offers as the alternative (store id or "split"), or null. */
+  alternative: string | null;
 };
 
 /** A kind that usually goes with one in the cart, filled with one typical product. */

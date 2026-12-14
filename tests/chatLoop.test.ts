@@ -17,7 +17,9 @@ describe("first turn", () => {
     const r = await turn("stuff for pasta night for 4");
     expect(r.status).toBe("done");
     expect(r.meta).toMatchObject({ model_calls: 1, finished_by: "code" });
-    expect(r.reply).toMatch(/^Your cart is ready: 5 items for ₹\d+\.$/);
+    expect(r.reply).toMatch(/^Packed! 5 things[ .]/);
+    // With a delivery plan the store total is the one number in the reply.
+    if (r.cart.delivery) expect(r.reply).toContain(r.cart.delivery.decision);
     expect(r.cart.lines.map((l) => l.need_id)).toEqual(["pasta", "tomato", "cream", "cheese", "garlic"]);
     expect(r.session.brief.summary).toBe("Pasta night, 4 people");
     expect(r.session.picks.pasta).toBe(r.cart.lines[0].product.id);
@@ -103,7 +105,7 @@ describe("edits", () => {
     expect(r.diff.swapped).toHaveLength(0);
     expect(r.diff.added).toHaveLength(0);
     expect(r.diff.packs.length).toBeGreaterThan(0);
-    expect(r.reply).toMatch(/^Done: .*→.*\. ₹\d+ → ₹\d+\.$/);
+    expect(r.reply).toMatch(/^.+\. Now ₹[\d,]+ \(was ₹[\d,]+\)\./);
   });
 
   it("keeps a rule unless the shopper asks to drop it", async () => {
@@ -147,7 +149,7 @@ describe("budgets the shopper states", () => {
     expect(r.status).toBe("done");
     expect(r.meta.finished_by).toBe("code");
     expect(r.session.brief.budget_inr).toBe(5000);
-    expect(r.reply).toMatch(/₹5000/);
+    expect(r.reply).toMatch(/₹5,000/);
   });
 
   it("a budget below the cheapest the cart can be is set, and the reply says it can't fit", async () => {
@@ -157,7 +159,7 @@ describe("budgets the shopper states", () => {
     expect(r.status).toBe("done");
     expect(r.session.brief.budget_inr).toBe(50);
     expect(r.cart.total).toBeGreaterThan(50);
-    expect(r.reply).toMatch(new RegExp(`can't cover.*lowest is ₹${r.cart.floor_inr}`));
+    expect(r.reply).toMatch(new RegExp(`lowest is ₹${r.cart.floor_inr.toLocaleString("en-IN")}`));
   });
 
   it("'cheaper' goes a step down in quality and never raises the total", async () => {

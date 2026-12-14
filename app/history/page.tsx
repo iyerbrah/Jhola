@@ -54,7 +54,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <SiteHeader current="history">
         <SignHeadline title="History">
           <p>
-            Every chat on this site, from the first message to &ldquo;Looks good, I&apos;m done&rdquo;: how it ended, what the shopper said, what it cost and how long it took. Open a run to see
+            Every chat on this site, from the first message to &ldquo;Pack my jhola&rdquo;: how it ended, what the shopper said, what it cost and how long it took. Open a run to see
             every step.
           </p>
         </SignHeadline>
@@ -64,7 +64,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <h2 id="success" className={H2}>
             Did shoppers get their cart?
           </h2>
-          <p className="mt-2 text-ink-soft">A run counts as a success when the shopper presses &ldquo;Looks good, I&apos;m done&rdquo;. From {window}.</p>
+          <p className="mt-2 text-ink-soft">A run counts as a success when the shopper presses &ldquo;Pack my jhola&rdquo;. From {window}.</p>
           <div className="mt-5">
             <StatBoard
               cols={3}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { rupees } from "@/components/format";
+import { cleanName, formatInr as rupees } from "@/components/format";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SignHeadline, SiteHeader } from "@/components/SiteHeader";
 import { PANEL, PriceTag } from "@/components/ui";
@@ -60,7 +60,7 @@ export default async function SharedCart({ params }: { params: Promise<{ id: str
               {lines.map((l) => (
                 <li key={`${l.need_id}:${l.product.id}`} className="flex justify-between gap-3 py-3">
                   <span className="min-w-0">
-                    <span className="block font-semibold">{l.product.name}</span>
+                    <span className="block font-semibold">{cleanName(l.product)}</span>
                     <span className="block text-sm text-ink-soft">
                       {l.packs} × {l.product.brand}, {l.product.pack_label}
                     </span>

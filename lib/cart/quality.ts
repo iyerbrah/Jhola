@@ -94,7 +94,8 @@ export function typicality(p: Product, products: Product[]): number {
       // The kind's own words and its shopper words are typical too: in an umbrella kind (pulses, biscuits,
       // soft drinks) names share little, but "Toor Dal" in pulses or "Cola" in soft drinks is no oddity.
       const kindWords = new Set(
-        [ps[0].sub_category.replace(/_/g, " "), ...(ps[0].search_terms ?? [])].flatMap((t) => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(singular)),
+        // Every product's shopper words: brand words ("coke", "maggi") sit on their own brand's products only.
+        [ps[0].sub_category.replace(/_/g, " "), ...new Set(ps.flatMap((x) => x.search_terms ?? []))].flatMap((t) => (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).map(singular)),
       );
       for (const x of ps) {
         const best = Math.max(0, ...[...nameWords(x)].map((w) => df.get(w) ?? 0));
@@ -181,8 +182,14 @@ export function preferScore(p: Product, prefer: string | null): number {
   if (!words.length && !freeFrom.length) return 0;
   // Not the shopper words: they belong to the whole kind ("nutella" is a word for every choco spread), so
   // they would make a named brand match every product of the kind.
-  const text = `${p.name} ${p.brand} ${p.sub_category.replace(/_/g, " ")} ${p.tags.join(" ").replace(/_/g, " ")}`.toLowerCase();
-  const hit = words.filter((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9%]/g, "")}(e?s|ally|ly)?($|[^a-z0-9])`).test(text)).length;
+  const text = `${p.name} ${p.brand} ${p.tags.join(" ").replace(/_/g, " ")}`.toLowerCase();
+  const has = (t: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9%]/g, "")}(e?s|ally|ly)?($|[^a-z0-9])`).test(t);
+  // The kind's own words ("pasta", "cups", "plates") count for a product that names none of them ("Durum Wheat
+  // Penne" is pasta), but not for one that names another ("Paper Plates" isn't cups, though both are
+  // disposable_cups_plates).
+  const kindWords = p.sub_category.split("_").filter((w) => w.length > 1).map(singular);
+  const namesKind = kindWords.filter((k) => has(p.name.toLowerCase(), k));
+  const hit = words.filter((w) => has(text, w) || (kindWords.includes(singular(w)) && namesKind.length === 0)).length;
   const free = freeFrom.filter((c) => !(p.contains ?? []).includes(c)).length;
   return (hit + free) / (words.length + freeFrom.length);
 }
@@ -198,7 +205,8 @@ export function singular(w: string): string {
 
 /** Does the text name `word` as a whole word (plural allowed)? "onion" matches "Onion & Tomato Masala", not "Onionless". */
 export function namesWord(text: string, word: string): boolean {
-  const w = singular(word.toLowerCase().trim()).replace(/[^a-z0-9 ]/g, "");
+  // "coca-cola" is the words "coca cola": a hyphen is a space, so it still names "Coca-Cola".
+  const w = singular(word.toLowerCase().trim().replace(/-/g, " ")).replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
   if (!w) return false;
   return new RegExp(`(^|[^a-z0-9])${w.replace(/ /g, "[ _-]")}(e?s)?($|[^a-z0-9])`).test(text.toLowerCase().replace(/_/g, " "));
 }

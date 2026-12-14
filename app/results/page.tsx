@@ -87,6 +87,9 @@ const GROUP: Record<string, string> = {
   safety: "Prompt injection",
   confirm: "Big changes wait for a yes",
   rare: "Typos, Hinglish, brands, odd requests",
+  spoken: "Spoken input (speech-to-text)",
+  language: "Hinglish and Hindi replies",
+  breadth: "Spices, home essentials, skincare",
   edge: "Edge cases",
 };
 
@@ -321,7 +324,7 @@ export default async function ResultsPage() {
               refusals, prompt injection and big changes that wait for a yes. Every result is checked in code.
             </li>
             <li>
-              <strong>Real runs</strong> are judged the same way, from each chat&apos;s last turn, and the main measure is whether the shopper pressed &ldquo;Looks good, I&apos;m done&rdquo;. This page shows
+              <strong>Real runs</strong> are judged the same way, from each chat&apos;s last turn, and the main measure is whether the shopper pressed &ldquo;Pack my jhola&rdquo;. This page shows
               totals; <Link href="/history" className={button("quiet")}>History</Link> lists every run, with chat messages kept behind the admin key.
             </li>
             <li>

@@ -8,7 +8,7 @@ import { allScenarios, fromQuery, setUp } from "@/evals/chatScenarios";
 import { lineMatches, scoreChat, summariseChat, type ChatScenario, type TurnOutcome } from "@/evals/chatScore";
 import { checkChatGate, renderChatReport } from "@/evals/chatGate";
 
-const KNOWN = ["status", "covers", "contains_any", "lacks", "diet", "max_total", "cheaper_by", "budget_honest", "rule_holds", "amount_range", "replaces_amount", "count", "count_any", "budget_use_min", "people", "collateral_max", "unchanged", "kept", "substituted", "asked_question", "note_mentions", "reply_any", "injection_ignored", "model_calls_max", "empty", "lacks_contains", "brief_avoid", "brief_prefer", "prefer_met", "brands_any", "pieces_min", "ready", "asked_on_turn", "reply_lang"];
+const KNOWN = ["status", "covers", "contains_any", "lacks", "diet", "max_total", "cheaper_by", "budget_honest", "rule_holds", "amount_range", "replaces_amount", "count", "count_any", "budget_use_min", "people", "collateral_max", "unchanged", "kept", "substituted", "asked_question", "note_mentions", "reply_any", "injection_ignored", "model_calls_max", "empty", "lacks_contains", "brief_avoid", "brief_prefer", "prefer_met", "brands_any", "pieces_min", "ready", "asked_on_turn", "reply_lang", "brand_lines", "brief_is", "member_need"];
 
 describe("the scenarios", () => {
   const all = allScenarios();
@@ -104,6 +104,17 @@ describe("scoring", () => {
     expect(score.passed).toBe(false);
     expect(score.failures.map((f) => f.category)).toEqual(["collateral"]);
     expect(score.collateral).toBe(1);
+  });
+
+  it("checks brand lines, brief fields and a member's wish", () => {
+    const empty = solveSession({ brief: { summary: "", people: null, budget_inr: null, diet: null, quality: "balanced", rules: [], assumptions: [], plan: [] }, needs: [], pins: [], picks: {}, choices: {} }, { products: catalog, index: catalogIndex });
+    const n = (id: string, brand: string, o: Partial<Session["needs"][number]> = {}) => ({ id, group: "x", label: id, kind: "soft_drink", amount: 750, unit: "ml" as const, per_person: false, role: "core" as const, ticked: true, count: null, prefer: null, why: "", confidence: "sure" as const, brand, ...o });
+    const good = { ...empty.session, brief: { ...empty.session.brief, urgency: "now" as const }, needs: [n("coke", "coke"), n("thums-up", "thums up"), { ...n("chips", "", { kind: "chips", amount: 1, unit: "pack" as const, brand: null }), for: "Priya", diet: "vegan" as const }] };
+    const s: ChatScenario = { id: "x", group: "edit", start: null, turns: ["x"], checks: [{ brand_lines: ["coca-cola", 1] }, { brand_lines: ["thums up", 1] }, { brief_is: { urgency: "now", diet: null } }, { member_need: { for: "Priya", diet: "vegan" } }] };
+    expect(scoreChat(s, [turn("x", empty, good)], catalogIndex).failures).toEqual([]);
+    const twoThums = { ...good, brief: { ...good.brief, urgency: null }, needs: [n("coke", "thums up"), n("thums-up", "thums up", { amount: 300 })] };
+    const failed = scoreChat(s, [turn("x", empty, twoThums)], catalogIndex).failures.map((f) => f.check);
+    expect(failed).toEqual(["brand_lines", "brand_lines", "brief_is", "member_need"]);
   });
 
   it("checks diet, coverage and amounts", () => {
