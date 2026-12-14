@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { rupees } from "@/components/format";
+import { formatInr } from "@/components/format";
 import { button, INPUT, PANEL, PriceTag } from "@/components/ui";
 import { MicButton, useVoice, VoiceStatus } from "@/components/jhola/Voice";
 import { COPY } from "@/lib/copy";
@@ -42,7 +42,7 @@ export function GroupCartList({ cart }: { cart: Cart }) {
               </span>
             ) : null}
           </span>
-          <span className="num shrink-0 font-bold text-ink">{rupees(l.line_total)}</span>
+          <span className="num shrink-0 font-bold text-ink">{formatInr(l.line_total)}</span>
         </li>
       ))}
     </ul>
