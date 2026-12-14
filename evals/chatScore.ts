@@ -8,7 +8,7 @@ import { preferenceChecks, review } from "@/lib/cart/review";
 import { readyToOrder } from "@/lib/cart/ready";
 import { amountInUnit } from "@/lib/cart/solve";
 import { diffCarts } from "@/lib/cart/diff";
-import { avoidOf, preferOf, type Cart, type Line } from "@/lib/cart/types";
+import { avoidOf, preferOf, type Cart, type Line, type Occasion, type Urgency } from "@/lib/cart/types";
 import type { CatalogIndex } from "@/lib/catalog";
 import type { ChatTurnResult, Solved } from "@/lib/chat/loop";
 import { detectLang, type Lang } from "@/lib/lang";
@@ -45,6 +45,12 @@ export type ChatCheck =
   | { prefer_met: string }
   /** Each group has a counted line whose brand or name names one of its words (Maggi; Coca-Cola or Coke). */
   | { brands_any: string[][] }
+  /** Exactly n counted lines whose brand or name names the word: one Coke line, not two Thums Up lines. */
+  | { brand_lines: [word: string, n: number] }
+  /** These brief fields end up exactly so (urgency "now", occasion, kids; diet null = the host's diet untouched). */
+  | { brief_is: { urgency?: Urgency | null; occasion?: Occasion | null; kids?: number | null; diet?: Diet | null } }
+  /** A group member's wish: a need for them, every one of their counted lines fits their diet. */
+  | { member_need: { for: string; diet: Diet | null } }
   /** Counted lines matching the word add up to at least n pieces (weight-sold packs converted per piece). */
   | { pieces_min: [word: string, n: number] }
   /** Every counted food line fits the diet. */
@@ -118,6 +124,8 @@ export type ChatScenario = {
   /** Needs pinned to their start product. */
   pin?: string[];
   ci?: boolean;
+  /** Free labels for picking scenarios to run ("sprint"). */
+  tags?: string[];
   /** Things the request names that the store doesn't sell (a laptop, wine): checked against the catalogue. */
   not_sold?: string[];
   /** Which suite it belongs to: "core" (the original eval), "goal" (a ready-to-order cart from a chat) or "final" (the final suite's own scenarios). */
@@ -169,6 +177,9 @@ const CATEGORY: Record<string, Category> = {
   brief_prefer: "behaviour",
   prefer_met: "coverage",
   brands_any: "coverage",
+  brand_lines: "coverage",
+  brief_is: "behaviour",
+  member_need: "diet_or_rule",
   pieces_min: "amount",
   rule_holds: "diet_or_rule",
   collateral_max: "collateral",
@@ -252,6 +263,22 @@ export function scoreChat(s: ChatScenario, turns: TurnOutcome[], index: CatalogI
     } else if ("brands_any" in check) {
       const missing = check.brands_any.filter((g) => !counted(end.cart).some((l) => g.some((w) => namesWord(`${l.product.brand} ${l.product.name}`, w))));
       if (missing.length) fail(check, `no ${missing.map((g) => g.join("/")).join(", ")}`);
+    } else if ("brand_lines" in check) {
+      const [w, n] = check.brand_lines;
+      const got = counted(end.cart).filter((l) => namesWord(`${l.product.brand} ${l.product.name}`, w));
+      if (got.length !== n) fail(check, `${got.length} ${w} line(s), wanted ${n}${got.length ? `: ${got.map((l) => `${l.product.name} ${l.product.pack_label}`).join(", ")}` : ""}`);
+    } else if ("brief_is" in check) {
+      const b = end.session.brief as Record<string, unknown>;
+      const off = Object.entries(check.brief_is).filter(([k, v]) => (b[k] ?? null) !== v);
+      if (off.length) fail(check, off.map(([k, v]) => `${k} ${JSON.stringify(b[k] ?? null)}, wanted ${JSON.stringify(v)}`).join("; "));
+    } else if ("member_need" in check) {
+      const who = check.member_need.for.toLowerCase();
+      const ids = new Set(end.session.needs.filter((n) => n.for?.toLowerCase() === who).map((n) => n.id));
+      const lines = counted(end.cart).filter((l) => ids.has(l.need_id) || l.also_for.some((id) => ids.has(id)));
+      const diet = check.member_need.diet;
+      const bad = diet ? lines.filter((l) => { const p = index.get(l.product.id); return p && isFood(p) && !fitsDiet(p, diet); }) : [];
+      if (!lines.length) fail(check, `no counted line for ${check.member_need.for}`);
+      else if (bad.length) fail(check, `${check.member_need.for}'s lines aren't ${diet}: ${bad.map((l) => l.product.name).join(", ")}`);
     } else if ("pieces_min" in check) {
       const [w, n] = check.pieces_min;
       const pieces = counted(end.cart)
