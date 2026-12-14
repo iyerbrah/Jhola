@@ -33,7 +33,7 @@ export function Preview(start: { session: Session; cart: Cart; checks: Check[] }
       checks={s.checks}
       busy={busy}
       planning={false}
-      flash={[]}
+      changed={[]}
       onTap={(a) => void tap(a)}
       onSwap={() => setNote("Swap opens the picker in the app.")}
       onOrder={() => setNote("In the app this places the demo order.")}

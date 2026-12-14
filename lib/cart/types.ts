@@ -238,8 +238,12 @@ export type Cart = {
   unmet: { need_id: string; label: string; reason: UnmetReason; detail: string }[];
   /** Extras left out to fit the budget. */
   dropped: { need_id: string; label: string; saving_inr: number }[];
-  /** Needs left out by a rule: the shopper has it ("have"), or every product of its kind breaks a rule. */
-  skipped: { need_id: string; label: string; rule: string; reason: "have" | "rule" }[];
+  /**
+   * Needs left out by a rule: the shopper has it ("have"), every product of its kind breaks a rule or an
+   * allergy ("rule"), or nothing of its kind fits the diet ("diet": ginger for Jain). `rule` is the rule's
+   * label, or the diet's name for "diet".
+   */
+  skipped: { need_id: string; label: string; rule: string; reason: "have" | "rule" | "diet" }[];
   /** The lowest total that keeps every counted main and core need (cheapest options). */
   floor_inr: number;
   /** "You might have missed": code-picked things that go with the cart, not in it (lib/cart/missed.ts). */

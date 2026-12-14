@@ -92,7 +92,7 @@ export function Gallery({ session, cart, checks, diff }: { session: Session; car
       checks={checks}
       busy={false}
       planning={false}
-      flash={[cart.lines[1]?.product.id ?? ""]}
+      changed={[cart.lines[1]?.product.id ?? ""]}
       onTap={(a, text) => console.log("tap", a, text)}
       onSwap={setPicking}
       onOrder={() => setPlaced(placeOrder(session, cart))}

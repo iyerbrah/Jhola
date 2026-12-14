@@ -62,7 +62,7 @@ export function useJhola() {
     return ids.current++;
   };
 
-  const { now, live, turns, flash } = state;
+  const { now, live, turns, changed } = state;
   const busy = isBusy(state);
 
   // Keep the chat through a page reload (this tab only), and open a shared cart if one was handed over.
@@ -93,12 +93,6 @@ export function useJhola() {
     } catch {}
   }, [state]);
   useEffect(() => () => abort.current?.abort(), []);
-  // A changed line glows for a moment.
-  useEffect(() => {
-    if (!flash.length) return;
-    const t = setTimeout(() => dispatch({ type: "clear_flash" }), 2600);
-    return () => clearTimeout(t);
-  }, [flash]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -218,7 +212,7 @@ export function useJhola() {
     groupUpdate,
     turns,
     busy,
-    flash,
+    changed,
     send,
     tap,
     confirm,

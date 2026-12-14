@@ -10,7 +10,8 @@ import { Tile } from "./tiles";
 type Props = {
   line: Line;
   people: number | null;
-  flash: boolean;
+  /** The last edit added or changed this line. */
+  changed: boolean;
   disabled: boolean;
   onQty: (packs: number) => void;
   onSwap: () => void;
@@ -60,11 +61,11 @@ export function Stepper({ name, packs, disabled, onQty, onRemove }: { name: stri
 }
 
 /** One cart line, compact: tile, name and pack, why it's there, the stepper and the price. Details open below. */
-export function LineRow({ line: l, people, flash, disabled, onQty, onSwap, onRemove }: Props) {
+export function LineRow({ line: l, people, changed, disabled, onQty, onSwap, onRemove }: Props) {
   const [open, setOpen] = useState(false);
   const sub = l.substitution;
   return (
-    <li className={`py-3 ${flash ? "flash" : ""}`}>
+    <li className="py-3">
       <div className="flex items-start gap-3">
         <Thumb product={l.product} />
         <div className="min-w-0 flex-1">
@@ -74,8 +75,9 @@ export function LineRow({ line: l, people, flash, disabled, onQty, onSwap, onRem
             {l.product.pack_label}
             {l.packs > 1 && <span className="num"> · {rupees(l.product.price)} each</span>}
           </p>
-          {(l.why || l.needed || l.pinned || l.for) && (
+          {(changed || l.why || l.needed || l.pinned || l.for) && (
             <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              {changed && <span className="rounded-full border border-rani px-2 py-0.5 font-semibold text-rani">{COPY.changedTag}</span>}
               {l.for && <ForPill name={l.for} />}
               {l.why && <span className="rounded-full bg-sign-soft px-2 py-0.5 font-semibold text-sign">{l.why}</span>}
               {l.needed && <span className="rounded-full border border-line px-2 py-0.5 text-ink-soft">{neededLabel(l.needed.amount, l.needed.unit, l.per_person ? people : null)}</span>}

@@ -98,7 +98,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
       checks={checks}
       busy={j.busy}
       planning={j.busy && !!j.live?.needs}
-      flash={j.flash}
+      changed={j.changed}
       onTap={(a, text) => void j.tap(a, text)}
       onSwap={setPicking}
       onOrder={() => {

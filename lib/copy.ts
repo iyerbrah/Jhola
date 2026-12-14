@@ -69,6 +69,8 @@ export const COPY = {
   billDetails: "Bill details",
   pricesNote: (asOf: string) => `Prices as of ${asOf}, approximate.`,
   yourPick: "Your pick",
+  /** The small tag on a cart line the last edit added or changed. */
+  changedTag: "changed",
   swap: "Swap",
   howPicked: "How I picked this",
   swapNone: "Nothing else of this kind fits and is in stock.",

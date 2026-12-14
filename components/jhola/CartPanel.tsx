@@ -25,7 +25,7 @@ type Props = {
   /** A turn is running: controls wait, and planned needs show as placeholders until their lines arrive. */
   busy: boolean;
   planning: boolean;
-  flash: string[];
+  changed: string[];
   onTap: (a: Action, text: string) => void;
   onSwap: (line: Line) => void;
   /** "Pack my jhola": logs the order and opens the thank-you popup. */
@@ -45,7 +45,7 @@ type Props = {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, flash, onTap, onSwap, onOrder, onCopy, onWhatsApp, onNewCart, shareNote, bare = false, slot }: Props) {
+export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, changed, onTap, onSwap, onOrder, onCopy, onWhatsApp, onNewCart, shareNote, bare = false, slot }: Props) {
   const [hood] = useUnderTheHood();
   const counted = cart.lines.filter((l) => l.counted);
   const pantry = cart.lines.filter((l) => !l.counted && l.role === "pantry");
@@ -124,7 +124,7 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
                     key={`${l.need_id}:${l.product.id}`}
                     line={l}
                     people={brief.people}
-                    flash={flash.includes(l.product.id)}
+                    changed={changed.includes(l.product.id)}
                     disabled={busy}
                     onQty={(n) => onTap({ type: "pin", need_id: l.need_id, product_id: l.product.id, qty: n }, `${l.product.name}: ${n} pack${n === 1 ? "" : "s"}`)}
                     onSwap={() => onSwap(l)}
@@ -165,7 +165,11 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
             ))}
             {cart.skipped.map((s) => (
               <p key={s.need_id} className="text-ink-soft">
-                {s.reason === "rule" ? `Left out ${s.label.toLowerCase()} (${s.rule}).` : `Skipped ${s.label.toLowerCase()}: you said you have it.`}
+                {s.reason === "rule"
+                  ? `Left out ${s.label.toLowerCase()} (${s.rule}).`
+                  : s.reason === "diet"
+                    ? `Left out ${s.label.toLowerCase()}: nothing of the kind here is ${DIET_LABELS[s.rule as keyof typeof DIET_LABELS] ?? s.rule}.`
+                    : `Skipped ${s.label.toLowerCase()}: you said you have it.`}
               </p>
             ))}
           </section>
