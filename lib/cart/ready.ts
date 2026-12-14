@@ -34,7 +34,8 @@ export function readyToOrder(r: TurnEnd, index: CatalogIndex, allowUnmet: string
   if (stale.length) problems.push(`not orderable as listed: ${stale.map((l) => l.product.name).join(", ")}`);
   for (const c of review(r.session, r.cart, index)) if (c.status === "fail") problems.push(`checklist: ${c.label}`);
   // Optional lines may be left out; required ones must each have a need (kinds' shopper words count: "doodh").
-  const aliases = (kind: string) => [...index.values()].find((p) => p.sub_category === kind)?.search_terms ?? [];
+  // Every product's words for the kind: since brand fidelity, each brand carries only its own ("coke" is on Coca-Cola alone).
+  const aliases = (kind: string) => [...new Set([...index.values()].filter((p) => p.sub_category === kind).flatMap((p) => p.search_terms ?? []))];
   const unlisted = planCoverage((r.session.brief.plan ?? []).filter((l) => !/\(optional\)/i.test(l)), r.session.needs, aliases);
   if (unlisted.length) problems.push(`planned but not in the cart: ${unlisted.join(", ")}`);
   const said = r.note.join(" ").toLowerCase();
