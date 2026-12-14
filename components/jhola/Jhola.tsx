@@ -315,10 +315,11 @@ function MyUsual({ onOrder }: { onOrder: () => Promise<string | null> }) {
 /** The sign's rate board: what one line turns into, hung from the signboard on two strings. Desktop only. */
 function Preview() {
   const rows = [
-    ["Penne pasta", "for the pasta", "₹108"],
-    ["Tomatoes", "for the sauce", "₹9"],
-    ["Fresh cream", "for the sauce", "₹67"],
-    ["Cheese cubes", "to finish", "₹109"],
+    ["Coca-Cola, 4 × 750 ml", "drinks", "₹160"],
+    ["Thums Up, 4 × 750 ml", "drinks", "₹160"],
+    ["Cheesy nacho dip", "for the chips", "₹298"],
+    ["Ice cubes, 2 kg", "keeps it cold", "₹100"],
+    ["Paper cups, 50", "for 10", "₹70"],
   ];
   return (
     <div className="relative z-20 hidden lg:-mb-44 lg:block">
@@ -327,9 +328,9 @@ function Preview() {
         <span className="absolute -top-12 left-10 h-12 w-0.5 rotate-[8deg] bg-sign-deep" aria-hidden />
         <span className="absolute -top-12 right-10 h-12 w-0.5 rotate-[-8deg] bg-sign-deep" aria-hidden />
         <figcaption className="text-sm text-ink-soft">One line in</figcaption>
-        <p className="mt-0.5 text-xl font-bold leading-tight">Pasta night for 4, vegetarian, around ₹600</p>
+        <p className="mt-0.5 text-xl font-bold leading-tight">kal raat 10 log aa rahe hain movie night ke liye, 2000 tak, jaldi chahiye</p>
         <p className="mt-3 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-2.5 py-1.5 text-sm text-turmeric-text">
-          <span className="font-semibold">{COPY.understood}</span> pasta night, 4 people, vegetarian, ₹600
+          <span className="font-semibold">{COPY.understood}</span> movie night for 10 tonight, up to ₹2,000
         </p>
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {rows.map(([name, why, price]) => (
@@ -344,11 +345,11 @@ function Preview() {
         </ul>
         <div className="mt-3 flex items-end justify-between gap-3">
           <ul className="text-sm font-semibold text-sign">
-            <li>✓ All in stock</li>
-            <li>✓ Under ₹600</li>
-            <li>✓ Vegetarian</li>
+            <li>✓ Party basics covered</li>
+            <li>✓ Under ₹2,000</li>
+            <li>✓ Gali No. 4 Store · 12 min</li>
           </ul>
-          <span className="price-tag num text-3xl">₹293</span>
+          <span className="price-tag num text-3xl">₹1,766</span>
         </div>
       </figure>
     </div>
