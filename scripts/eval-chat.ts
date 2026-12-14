@@ -50,7 +50,7 @@ const BASELINE = "evals/chat/baseline.json";
 const spend = { spent: 0, reserved: 0, turns: 0 };
 const perTurn = () => (spend.turns ? Math.max(spend.spent / spend.turns, 0.005) : EST_USD_PER_TURN);
 
-type Transcript = { message: string; status: string; reply: string; question: string | null; total: number; lines: string[]; note: string[]; model_calls: number; ms: number; cost_usd: number };
+type Transcript = { message: string; status: string; reply: string; question: string | null; total: number; lines: string[]; note: string[]; model_calls: number; ms: number; cost_usd: number; infra?: boolean };
 
 async function play(s: ChatScenario): Promise<{ score: ScenarioScore; transcript: Transcript[] }> {
   const setup = setUp(s, catalog);
@@ -79,6 +79,9 @@ async function play(s: ChatScenario): Promise<{ score: ScenarioScore; transcript
     model_calls: t.result.meta.model_calls,
     ms: t.result.meta.latency_ms,
     cost_usd: t.result.meta.cost_usd ?? EST_USD_PER_TURN,
+    // The turn didn't finish because a call to the model provider failed (refused, timed out, dropped):
+    // the infrastructure decided it, not the agent.
+    ...(t.result.stop_reason !== "finished" && t.result.meta.steps.some((st) => st.kind === "model" && !st.ok) ? { infra: true } : {}),
   }));
   return { score: scoreChat(s, turns, setup.index), transcript };
 }
@@ -151,6 +154,17 @@ async function main() {
     console.error(`Stopped: the model provider refused every call in the first ${OUTAGE_AFTER} scenarios. Check ${apiKeyName()} and the account's credit. Nothing saved.`);
     process.exit(1);
   }
+  // A chat a provider failure decided is played again (twice at most): the run measures the agent, not the network.
+  // The ids are saved with the run, and anything still decided by the provider after that is marked in its transcript.
+  const infraReruns: string[] = [];
+  for (let round = 0; round < 2; round++) {
+    const infra = runs.filter((r) => r.transcript.some((t) => t.infra)).map((r) => r.id);
+    if (!infra.length) break;
+    console.log(`Re-playing ${infra.length} chat(s) a provider failure decided…`);
+    infraReruns.push(...infra.filter((id) => !infraReruns.includes(id)));
+    const again = await runAll(list.filter((s) => infra.includes(s.id)), capUsd, skipped);
+    runs = runs.map((r) => again.find((a) => a.id === r.id) ?? r);
+  }
   if (ci) {
     // A failed scenario gets one re-run, to rule out a fluke.
     const failed = runs.filter((r) => !r.score.passed).map((r) => r.id);
@@ -177,6 +191,8 @@ async function main() {
     spent_usd: Math.round(spend.spent * 1000) / 1000,
     cap_usd: capUsd,
     skipped,
+    infra_reruns: infraReruns,
+    infra_left: runs.filter((r) => r.transcript.some((t) => t.infra)).map((r) => r.id),
     scenarios: played.length, catalog_size: catalog.length, wall_s: Math.round((Date.now() - started) / 1000) };
 
   mkdirSync("evals/chat/results", { recursive: true });
