@@ -74,3 +74,23 @@ export function detectLang(text: string): Lang {
 
 /** Picks the text for the shopper's language. */
 export const inLang = (lang: Lang, t: Record<Lang, string>): string => t[lang];
+
+/** When the shopper means: "kal raat" is tomorrow night, "parso" the day after, "aaj raat" tonight. */
+export type When = "tonight" | "today" | "tomorrow" | "day_after";
+
+export function whenIn(text: string): When | null {
+  const t = ` ${text.toLowerCase()} `;
+  if (/\bparso\b|\bparson\b|परसों|day after tomorrow/.test(t)) return "day_after";
+  // "kal" is also yesterday, but nobody shops for yesterday.
+  if (/\bkal\b|कल|\btomorrow\b|\btmrw\b/.test(t)) return "tomorrow";
+  if (/\baaj raat\b|\btonight\b|आज रात/.test(t)) return "tonight";
+  if (/\baaj\b|\btoday\b|आज/.test(t)) return "today";
+  return null;
+}
+
+/** Puts the shopper's day into a summary the model wrote: "Movie night for 10 tonight" after "kal raat" -> "tomorrow night". */
+export function fixWhen(summary: string, when: When | null): string {
+  if (when === "tomorrow") return summary.replace(/\btonight\b/gi, "tomorrow night").replace(/\btoday\b/gi, "tomorrow");
+  if (when === "day_after") return summary.replace(/\btonight\b/gi, "the day after tomorrow").replace(/\b(today|tomorrow)\b/gi, "the day after tomorrow");
+  return summary;
+}

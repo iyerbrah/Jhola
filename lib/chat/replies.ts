@@ -4,7 +4,7 @@
  * the facts: what changed, the total now and what it was.
  */
 import { isEmptyDiff, type CartDiff } from "../cart/diff";
-import type { Cart, Delivery, StoreOffer } from "../cart/types";
+import { payableOf, type Cart, type Delivery, type StoreOffer } from "../cart/types";
 import type { Lang } from "../lang";
 
 /** ₹1,940: the one rupee format (en-IN grouping, no decimals, no space). */
@@ -107,8 +107,9 @@ const withDelivery = (reply: string, after: Cart, lang: Lang) => {
 /** The reply when code ends the turn: what's now true, from the cart itself. */
 export function codeReply(first: boolean, before: Cart, after: Cart, d: CartDiff, lang: Lang = "en"): string {
   const n = after.lines.filter((l) => l.counted).length;
-  const T = inr(after.total);
-  const A = inr(before.total);
+  // One source for every amount: what the shopper pays at the chosen store (the cart header shows the same).
+  const T = inr(payableOf(after));
+  const A = inr(payableOf(before));
   const end = stop(lang);
   if (first || !before.lines.length) {
     const top = highlights(after);
@@ -130,7 +131,7 @@ export function codeReply(first: boolean, before: Cart, after: Cart, d: CartDiff
     );
   const what = cap(shortDiff(d, lang));
   const now =
-    after.total === before.total
+    payableOf(after) === payableOf(before)
       ? { en: `Still ${T}.`, hinglish: `Total wahi, ${T}.`, hi: `कुल अब भी ${T}।` }[lang]
       : { en: `Now ${T} (was ${A}).`, hinglish: `Ab ${T} (pehle ${A}).`, hi: `अब ${T} (पहले ${A})।` }[lang];
   return withDelivery(`${what}${end} ${now}`, after, lang);

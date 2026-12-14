@@ -80,7 +80,6 @@ export type OccasionTemplate = {
 /** A Need written by code from a template: valid against NeedSchema, amounts are totals (per_person false). */
 export type NeedDraft = Need;
 
-const COLA = /cola|coke|pepsi|thums|campa/i;
 const LEMON = /sprite|7\s?up|limca|lemon|lime|dew/i;
 
 const cups = (perHead: number, kidPerHead = perHead): TemplateLine => ({

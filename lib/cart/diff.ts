@@ -2,7 +2,7 @@
  * What changed between two carts, for the change list after every message ("+2 pasta packs, −cream,
  * ₹612 → ₹745"), for Undo, and for the eval's collateral-change rate.
  */
-import type { Cart, Line } from "./types";
+import { payableOf, type Cart, type Line } from "./types";
 
 export type LineRef = { product_id: string; name: string; packs: number };
 
@@ -40,7 +40,7 @@ export function diffCarts(before: Cart | null, after: Cart): CartDiff {
     const old = wasById.get(l.product.id);
     return old && old.packs !== l.packs ? [{ product_id: l.product.id, name: l.product.name, from: old.packs, to: l.packs }] : [];
   });
-  return { added: fresh.map(ref), removed: gone.map(ref), swapped, packs, total_before: before?.total ?? 0, total_after: after.total };
+  return { added: fresh.map(ref), removed: gone.map(ref), swapped, packs, total_before: before ? payableOf(before) : 0, total_after: payableOf(after) };
 }
 
 export function isEmptyDiff(d: CartDiff): boolean {
