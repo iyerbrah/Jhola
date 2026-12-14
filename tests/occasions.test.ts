@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { catalog, catalogIndex } from "@/lib/catalog";
 import { COVERS, essentialsCheck, missingNeeds } from "@/lib/cart/essentials";
-import { detectOccasion, occasionGuide, servings, suggestedRules, TEMPLATES } from "@/lib/cart/occasions";
+import { capToServings, detectOccasion, occasionGuide, servings, suggestedRules, TEMPLATES } from "@/lib/cart/occasions";
 import { solve } from "@/lib/cart/solve";
 import { NeedSchema, OCCASIONS, type Cart, type Line, type Need, type Session } from "@/lib/cart/types";
 
@@ -221,5 +221,25 @@ describe("missingNeeds", () => {
       expect(solved.lines.find((l) => l.need_id === "plates")!.product.name).toMatch(/plate/i);
       expect(essentialsCheck(o, solved, needs).missing.map((m) => m.label)).toEqual([]);
     }
+  });
+});
+
+describe("capToServings", () => {
+  const n = (extra: Partial<Need>): Need => ({
+    id: "dip", group: "snacks", label: "Dip", kind: "mayonnaise", amount: 1, unit: "pack", per_person: true, role: "extra", ticked: true,
+    count: null, prefer: "dip", why: "", confidence: "guess", ...extra,
+  });
+  it("a dip written per person for 10 becomes one per 5 people", () => {
+    const [d] = capToServings("movie_night", [n({})], 10);
+    expect(d).toMatchObject({ amount: 2, per_person: false });
+  });
+  it("leaves sane amounts, other kinds and other units alone", () => {
+    const sane = n({ amount: 2, per_person: false });
+    const chips = n({ id: "chips", kind: "chips", label: "Chips", prefer: null, amount: 60, unit: "g" });
+    expect(capToServings("movie_night", [sane, chips], 10)).toEqual([sane, chips]);
+  });
+  it("caps napkins and ice too", () => {
+    const out = capToServings("movie_night", [n({ id: "tissues", kind: "tissues", label: "Napkins", prefer: null }), n({ id: "ice", kind: "ice", label: "Ice", prefer: null, unit: "g", amount: 1000 })], 10);
+    expect(out.map((x) => x.amount)).toEqual([1, 2000]);
   });
 });

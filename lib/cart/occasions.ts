@@ -303,3 +303,20 @@ export function occasionGuide(): string {
 - overnight_guests: bread, eggs, butter, milk, tea, coffee; toothbrush 1/guest, toothpaste, soap; rice, toor_dal.
 Ask at most one question, only if the head count or budget is missing; otherwise build and state assumptions.`;
 }
+
+/**
+ * Brings a hosting need the model wrote far above the occasion's serving maths back to it: a dip "1 pack per
+ * person" for 10 is 10 jars (₹880), where the template says one per 5 people. Only the head-count lines
+ * (dips, ice, napkins), only in the same unit, and only when the model's total is over twice the template's.
+ */
+export function capToServings(occasion: Occasion, needs: Need[], adults: number, kids = 0): Need[] {
+  const heads = Math.max(1, adults + kids);
+  const lines = TEMPLATES[occasion].lines.filter((l) => "every" in l.amount);
+  return needs.map((n) => {
+    const l = lines.find((t) => t.unit === n.unit && (t.kind === n.kind || (t.essential === "dips" && /\bdips?\b|mayo|salsa|hummus/i.test(`${n.label} ${n.prefer ?? ""}`))));
+    if (!l) return n;
+    const total = n.per_person ? n.amount * heads : n.amount;
+    const want = lineAmount(l, adults, kids);
+    return want > 0 && total > want * 2 ? { ...n, amount: want, per_person: false } : n;
+  });
+}
