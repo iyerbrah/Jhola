@@ -181,8 +181,14 @@ export function preferScore(p: Product, prefer: string | null): number {
   if (!words.length && !freeFrom.length) return 0;
   // Not the shopper words: they belong to the whole kind ("nutella" is a word for every choco spread), so
   // they would make a named brand match every product of the kind.
-  const text = `${p.name} ${p.brand} ${p.sub_category.replace(/_/g, " ")} ${p.tags.join(" ").replace(/_/g, " ")}`.toLowerCase();
-  const hit = words.filter((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9%]/g, "")}(e?s|ally|ly)?($|[^a-z0-9])`).test(text)).length;
+  const text = `${p.name} ${p.brand} ${p.tags.join(" ").replace(/_/g, " ")}`.toLowerCase();
+  const has = (t: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9%]/g, "")}(e?s|ally|ly)?($|[^a-z0-9])`).test(t);
+  // The kind's own words ("pasta", "cups", "plates") count for a product that names none of them ("Durum Wheat
+  // Penne" is pasta), but not for one that names another ("Paper Plates" isn't cups, though both are
+  // disposable_cups_plates).
+  const kindWords = p.sub_category.split("_").filter((w) => w.length > 1).map(singular);
+  const namesKind = kindWords.filter((k) => has(p.name.toLowerCase(), k));
+  const hit = words.filter((w) => has(text, w) || (kindWords.includes(singular(w)) && namesKind.length === 0)).length;
   const free = freeFrom.filter((c) => !(p.contains ?? []).includes(c)).length;
   return (hit + free) / (words.length + freeFrom.length);
 }

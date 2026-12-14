@@ -122,10 +122,9 @@ describe("servings", () => {
       }
   });
 
-  it("every template and essential kind is a catalog kind (ice is coming from the catalog lane)", () => {
+  it("every template and essential kind is a catalog kind", () => {
     const kinds = csvKinds();
-    // TODO(sprint): drop this allowance once the catalog lane adds the `ice` kind to data/grocery.csv.
-    const pending = new Set(["ice"]);
+    const pending = new Set<string>();
     const used = new Set([...Object.values(TEMPLATES).flatMap((t) => t.lines.map((l) => l.kind)), ...Object.values(COVERS).flatMap((c) => c.kinds)]);
     expect([...used].filter((k) => !kinds.has(k) && !pending.has(k))).toEqual([]);
   });
@@ -210,19 +209,17 @@ describe("missingNeeds", () => {
     expect(of("lemon-soda")!.brand).toBe("Sprite");
     expect(of("dip")!.name).toMatch(/dip/i);
     expect(of("tissues")!.name).toMatch(/napkin/i);
-    // TODO(sprint): drop the ice allowance once the catalog lane's `ice` kind is committed.
-    expect(essentialsCheck("movie_night", solved, needs).missing.map((m) => m.label).filter((m) => m !== "ice")).toEqual([]);
+    expect(essentialsCheck("movie_night", solved, needs).missing.map((m) => m.label)).toEqual([]);
   });
 
-  // TODO(sprint): un-skip once preferScore (lib/cart/quality.ts) stops counting the kind's own name: today every
-  // disposable_cups_plates product matches "cups" and "plates", so the cups need can land on a bowl.
-  it.skip("puts cups on the cups line and plates on the plates line", () => {
+  // preferScore leaves the kind's own name out, so "cups" can't land on a bowl just for being in disposable_cups_plates.
+  it("puts cups on the cups line and plates on the plates line", () => {
     for (const o of ["movie_night", "house_party", "kids_birthday"] as const) {
       const needs = servings(o, 8, 2);
       const solved = solveFor(needs, 10);
       expect(solved.lines.find((l) => l.need_id === "cups")!.product.name).toMatch(/cup/i);
       expect(solved.lines.find((l) => l.need_id === "plates")!.product.name).toMatch(/plate/i);
-      expect(essentialsCheck(o, solved, needs).missing.map((m) => m.label).filter((m) => m !== "ice")).toEqual([]);
+      expect(essentialsCheck(o, solved, needs).missing.map((m) => m.label)).toEqual([]);
     }
   });
 });
