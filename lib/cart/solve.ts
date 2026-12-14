@@ -242,10 +242,6 @@ export function blockedBy(p: Product, brief: Brief): string | null {
   return rule ? rule.label : null;
 }
 
-function peopleFor(brief: Brief): number {
-  return brief.people ?? DEFAULT_PEOPLE;
-}
-
 /** A child eats about half what an adult does: food amounts count each kid as this much of a person. */
 export const KID_SHARE = 0.5;
 

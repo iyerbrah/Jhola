@@ -68,6 +68,8 @@ export type ChatState = {
   offers?: Map<string, string[]>;
   /** The last update_cart offered close calls: code doesn't end the turn until the agent has seen them. */
   offeredNow?: boolean;
+  /** The agent was asked once this turn to fill an unused budget. */
+  fillAsked?: boolean;
   /** At most this many needs are offered as close calls in a turn (default MAX_OFFERS). */
   maxOffers?: number;
   emit?: (e: ChatEvent) => void;
@@ -493,11 +495,23 @@ function isFoodKind(kind: string, ctx: ChatCtx): boolean {
   return p ? isFood(p) : false;
 }
 
+/** A first build using less than this share of a stated budget takes a quality step up... */
+export const FILL_BELOW = 0.6;
+/** ...when the better picks stay within this share of it. */
+export const FILL_UP_TO = 0.95;
+/** A first cart under this share of its budget goes back to the agent once to fill it. */
+export const FILL_ASK_BELOW = 0.7;
+
 /** How much of the budget the cart uses, for the agent only: a broad request should use most of it. */
 function budgetUse(state: ChatState): string {
   const budget = state.session.brief.budget_inr;
   if (budget == null) return "";
-  return `BUDGET USE: ₹${state.cart.total} of ₹${budget} (${Math.round((state.cart.total / budget) * 100)}%).`;
+  const share = state.cart.total / budget;
+  const use = `BUDGET USE: ₹${state.cart.total} of ₹${budget} (${Math.round(share * 100)}%).`;
+  // Under 80% of what the shopper said they'd spend: the plan is thin, not thrifty.
+  return share < 0.8 && state.session.brief.quality !== "value"
+    ? `${use} That leaves ₹${budget - state.cart.total} unused: unless they asked for cheap, fill it toward 80-95% in this turn (more generous amounts of the main and core items, quality balanced or premium, or one or two fitting extras), never over.`
+    : use;
 }
 
 /**
@@ -612,6 +626,22 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
           added.push(`Code added what a ${(state.session.brief.occasion ?? "").replace(/_/g, " ")} needs and the plan left out: ${top.map((n) => n.label).join(", ")}. Keep them unless the shopper says otherwise.`);
         }
       }
+      // A first build that leaves most of a stated budget unused ("around ₹600" at ₹290) takes a quality step
+      // up when that still fits: the shopper said what they meant to spend. Kept in the brief, so later edits
+      // don't churn. Never for "value" (they asked for cheap) or over FILL_UP_TO of the budget.
+      if (firstBuild && a.quality !== "value") {
+        const b = state.session.brief;
+        const trial = solve(state.session, ctx);
+        const up = b.quality === "balanced" ? "premium" : null;
+        if (b.budget_inr != null && up && trial.lines.length && trial.total < b.budget_inr * FILL_BELOW) {
+          const better = solve({ ...state.session, brief: { ...b, quality: up } }, ctx);
+          if (better.total > trial.total && better.total <= b.budget_inr * FILL_UP_TO && better.unmet.length <= trial.unmet.length && better.dropped.length <= trial.dropped.length) {
+            state.session = { ...state.session, brief: { ...b, quality: up } };
+            state.emit?.({ type: "brief", brief: state.session.brief });
+            added.push(`The cart used under ${Math.round(FILL_BELOW * 100)}% of the ₹${b.budget_inr} budget, so code set quality to ${up}.`);
+          }
+        }
+      }
       // Every shopping-list line must have become a need: a planned item is never silently left out.
       if (a.shopping_list) {
         for (const line of planCoverage(a.shopping_list, state.session.needs, (k) => kindWords(k, ctx))) notes.push(`shopping list line "${line}" has no need: add a need for it, or take it off shopping_list`);
@@ -626,6 +656,12 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
         }
       }
       const result = changed(state, ctx, [notes.length ? "Applied what was valid." : "Cart updated.", ...added].join("\n"));
+      // A first cart that still leaves most of a stated budget unused goes back to the agent once to fill it.
+      const budget = state.session.brief.budget_inr;
+      if (firstBuild && a.done && budget != null && state.session.brief.quality !== "value" && !state.fillAsked && state.cart.lines.length && state.cart.total < budget * FILL_ASK_BELOW) {
+        state.fillAsked = true;
+        checks.push(`the cart is ₹${state.cart.total} of the ₹${budget} budget (${Math.round((state.cart.total / budget) * 100)}%): fill it toward 80-95% now with one more update_cart (bigger amounts of the main and core items, or one or two fitting extras), never over, unless the shopper asked for cheap`);
+      }
       const extra = [budgetUse(state), closeCalls(state, ctx)].filter(Boolean).join("\n");
       const output = extra ? `${result.output}\n${extra}` : result.output;
       if (!notes.length && !checks.length) return { ...result, output };

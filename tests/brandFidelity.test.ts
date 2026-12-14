@@ -10,7 +10,7 @@ import { namesWord } from "@/lib/cart/quality";
 import type { Need, Session } from "@/lib/cart/types";
 import { fitsDiet } from "@/lib/requirements";
 import { emptySession } from "@/lib/chat/session";
-import { addNeed, brief, needs, setup, step } from "./chatHarness";
+import { addNeed, brief, build, needs, setup, step, toolResults } from "./chatHarness";
 
 const ctx = { products: catalog, index: catalogIndex };
 const real = { products: catalog, index: catalogIndex, search: createMemorySearch(catalog), kinds: new Set(catalog.filter((p) => p.in_stock).map((p) => p.sub_category)) };
@@ -225,5 +225,21 @@ describe("the agent swaps brands (scripted model)", () => {
     expect(kinds).toEqual(expect.arrayContaining(["chips", "ice", "disposable_cups_plates", "tissues", "soft_drink"]));
     expect(r.cart.delivery?.offers.length).toBeGreaterThan(0);
     expect(r.checks.find((c) => c.id === "occasion")?.status).toBe("pass");
+  });
+
+  it("a first build that leaves most of a stated budget unused steps quality up, within the budget", async () => {
+    const fill = needs({ add: [addNeed("pasta", "pasta", 200, "g", { role: "main", prefer: "penne" }), addNeed("cheese", "cheese", 60, "g")], done: true });
+    const { turn, model } = setup([step(["update_cart", build({ budget_inr: 600 })]), step(["update_cart", fill])], real);
+    const r = await turn("pasta night for 4, vegetarian, around ₹600");
+    // Still under 70% after the quality step, so the agent was asked once to fill it, and its fill ended the turn.
+    expect(model.sent).toHaveLength(2);
+    expect(toolResults(model.sent[1]).join(" ")).toMatch(/fill it toward 80-95%/);
+    const plain = setup([step(["update_cart", build({ budget_inr: null })])], real);
+    const p = await plain.turn("pasta night for 4, vegetarian");
+    expect(r.cart.total).toBeLessThanOrEqual(600);
+    if (p.cart.total < 600 * 0.6) {
+      expect(r.session.brief.quality).toBe("premium");
+      expect(r.cart.total).toBeGreaterThan(p.cart.total);
+    }
   });
 });
