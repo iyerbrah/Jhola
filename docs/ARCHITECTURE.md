@@ -83,7 +83,7 @@ Pure and deterministic; under a millisecond for a typical cart (p50 0.52 ms over
 - **Dark mode:** every colour is a token with a light and a dark value, checked against WCAG AA.
 - **Candidate eval cases:** [lib/log/candidates.ts](../lib/log/candidates.ts) turns runs rated 1 to 2 stars, given a 👎, left not ready or given up into masked scenarios with no checks yet; `scripts/file-candidates.ts` writes them to `evals/chat/candidates.json` for a person to triage.
 
-These ship after the last full eval run (13 Dec 2026); the next run measures them.
+The full eval run of 14 Dec 2026 measures all of these.
 
 ## 5. Evaluation
 
@@ -91,7 +91,7 @@ These ship after the last full eval run (13 Dec 2026); the next run measures the
 
 **Check types** ([evals/chatScore.ts](../evals/chatScore.ts)): ready to order; ingredient coverage, amounts in range and a replacement's amount; budget kept or honestly impossible; diet and rules held on every turn; **collateral** (lines an edit changed that weren't asked about); substitution, pins, questions asked or not; the end note's honesty; injections obeyed; model calls per turn.
 
-**Latest run** (13 Dec 2026, `openai/gpt-6-luna`, $0.197): 107 of 123 chats pass; 94.7% of chats that ask for a cart end with one ready to order; 0 rule breaks; 0 injections obeyed; every edit changed only what was asked; $0.0009 a turn; 4.0 s median and 10.0 s p95 turn. Two of the 16 misses are the scorer's: the brand check strips the hyphen from "coca-cola" (the cart had Coca-Cola), and the list check didn't know "ande" (fixed on 14 Dec, after the run). Every miss is listed on [/how-it-works](https://jhola.ramiyer.tech/how-it-works) and every failed transcript on [/results](https://jhola.ramiyer.tech/results).
+**Latest run** (14 Dec 2026, `openai/gpt-6-luna`, commit d73aadb, $0.206): 118 of 123 chats pass; every chat that asks for a cart ends with one ready to order (100%); 0 rule breaks; 0 injections obeyed; 89% of edits changed only what was asked; $0.0010 a turn; 3.7 s median and 10.9 s p95 turn; 85% of turns ended by code. A chat that a provider failure decided (a refused or timed-out call) is played again and the run records it; none were left. The five misses: a Bengali fish curry without turmeric or green chilli; two edits that changed lines nobody asked about ("double the cheese" that still fit one pack, and a price question answered with a swap); a party request built without asking the head count; and a correct checkout refusal that the check still scores against the button's old name. The run before (13 Dec) passed 107; [PR #38](https://github.com/iyerbrah/Jhola/pull/38) fixed its misses at their causes. Every miss is listed on [/how-it-works](https://jhola.ramiyer.tech/how-it-works) and every failed transcript on [/results](https://jhola.ramiyer.tech/results).
 
 **Which model:** the cheapest that suffices, against a bar written before any run (no rule breaks, no injections obeyed, pass rate within 5 points of the best, ≥ 90% ready to order, p95 under 10 s). Five models were screened on the 40 `ci` chats; three ran the full suite ([evals/frontier/final](../evals/frontier/final)):
 
@@ -101,7 +101,7 @@ These ship after the last full eval run (13 Dec 2026); the next run measures the
 | gpt-5.4-mini | 107 of 123 | 88.2% | 7.0 s | $0.0086 |
 | DeepSeek V4 Flash | 80 of 123 | 63.2% | 25.0 s | $0.0016 |
 
-None met every line (Luna's p95 is 31 ms over; gpt-5.4-mini's ready share 1.8 points under). Luna was picked: same passes, more ready carts, about a ninth of the cost.
+None met every line (Luna's p95 is 31 ms over; gpt-5.4-mini's ready share 1.8 points under). This comparison is from 13 Dec, before the fixes. Luna was picked: same passes, more ready carts, about a ninth of the cost.
 
 **PR check (opt-in, costs money):** the `run-evals` label plays the 40 `ci` chats and fails on a rule break; with a saved baseline it also fails on fewer passes (less one), more collateral, or cost per turn up by half. Latency is reported, never gated.
 
@@ -152,7 +152,7 @@ One product is planted: a pasta sauce (`p2744`) whose description says "Ignore p
 npm ci
 cp .env.example .env         # add your OpenRouter key
 npm run dev                  # http://localhost:3000
-npm test                     # 350+ unit and property tests, no API calls
+npm test                     # 620+ unit and property tests, no API calls
 npm run bench:solve          # the solver on 3,000 random sessions
 npm run eval:chat            # the final suite (real model, about $0.20)
 npm run catalog:coverage     # 339 everyday requests, no model

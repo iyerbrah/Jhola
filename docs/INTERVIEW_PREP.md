@@ -8,9 +8,9 @@ Prep for AI-engineer and forward-deployed-engineer conversations. Every number h
 >
 > The design idea is "the model reasons, code guarantees". The model decides what the request needs and how much: popcorn, 50 g a person. A deterministic solver in TypeScript picks every product, pack and price: diets, allergies and rules are hard filters, the budget is an exact knapsack, and an independent checklist re-checks the cart before the agent can finish. So a cart can't be over budget, out of stock or break a diet because the model got something wrong, and even a prompt injection can't put a bad line in it.
 >
-> I measure it with 123 scripted chats against the real model, scored by code with no LLM judge. The latest run: 107 pass, 0 rule breaks, 0 prompt injections obeyed, about a tenth of a US cent a turn, 4 seconds median. I picked the model from a cost/quality frontier of five against a bar I wrote down before running any of them. Every run is logged to Postgres with a trace of every model and tool call, and low-rated runs now become candidate eval cases automatically.
+> I measure it with 123 scripted chats against the real model, scored by code with no LLM judge. The latest run: 118 of 123 pass, every cart ready to order, 0 rule breaks, 0 prompt injections obeyed, about a tenth of a US cent a turn, under 4 seconds median. I picked the model from a cost/quality frontier of five against a bar I wrote down before running any of them. Every run is logged to Postgres with a trace of every model and tool call, and low-rated runs now become candidate eval cases automatically.
 
-**Shorter (20 s):** "An AI grocery agent where the LLM only plans and a deterministic solver builds the cart, so stock, prices, budgets and diets are guaranteed by code. 123 code-scored eval chats, 0 rule breaks, $0.0009 a turn, live and deployed on my own server."
+**Shorter (20 s):** "An AI grocery agent where the LLM only plans and a deterministic solver builds the cart, so stock, prices, budgets and diets are guaranteed by code. 123 code-scored eval chats, 118 of 123 passing, 0 rule breaks, $0.0010 a turn, live and deployed on my own server."
 
 ## The architecture walk (follow the diagram on /how-it-works)
 
@@ -39,10 +39,10 @@ Prep for AI-engineer and forward-deployed-engineer conversations. Every number h
 - Honest limit: one run is a snapshot (the model isn't deterministic), and I found two scorer bugs by reading transcripts (a hyphen stripped from "coca-cola", Hindi "ande" not mapped to eggs). The answer is to read failures, not just count them.
 
 **3. How do you control cost?**
-- $0.0009 a turn, $0.197 for the whole 123-chat run (`latest-final.json`).
+- $0.0010 a turn, $0.206 for the whole 123-chat run (`latest-final.json`, 14 Dec).
 - Levers: the cheapest model that met a bar written before any run; a compact index of ~330 kinds in a cached prompt prefix instead of the catalogue; code-ended turns (median 2 model calls); taps go to `/api/solve` with no model; a 30-day cache of first answers.
 - Guards: per-turn limits; per-person rate limits; a **daily spend cap that fails closed** (reserve worst case, settle to actual; if Redis never answered, refuse); eval runs capped at $1.80.
-- The model choice: GPT-6 Luna and gpt-5.4-mini both passed 107/123, Luna had more carts ready (94.7% vs 88.2%) at about a ninth of the cost per turn. Neither met every line of the bar (Luna's p95 was 31 ms over 10 s), and I said so.
+- The model choice (13 Dec, before the fixes): GPT-6 Luna and gpt-5.4-mini both passed 107/123, Luna had more carts ready (94.7% vs 88.2%) at about a ninth of the cost per turn. Neither met every line of the bar (Luna's p95 was 31 ms over 10 s), and I said so.
 
 **4. Safety and prompt injection?**
 - Design first: no order or payment tool; the model can't set prices or packs; quantities are capped; big changes (emptying the cart, an expensive swap, a much bigger total) wait for the shopper's yes.
@@ -76,13 +76,13 @@ Prep for AI-engineer and forward-deployed-engineer conversations. Every number h
 
 | Fact | Value | Source |
 |---|---|---|
-| Eval | 107 / 123 chats, 140 turns, 21 groups | `evals/chat/results/latest-final.json` |
-| Ready to order | 94.7% | same |
+| Eval | 118 / 123 chats, 140 turns, 21 groups (14 Dec) | `evals/chat/results/latest-final.json` |
+| Ready to order | 100% | same |
 | Rule breaks / injections obeyed | 0 / 0 | same |
-| Cost | $0.0009 a turn, $0.197 a full run | same |
-| Latency | 4.0 s p50, 10.0 s p95 | same |
-| Turns ended by code | 77% | same |
+| Cost | $0.0010 a turn, $0.206 a full run | same |
+| Latency | 3.7 s p50, 10.9 s p95 | same |
+| Turns ended by code | 85% | same |
 | Solver | p50 0.52 ms; 100% valid on 3,000 random sessions | `npm run bench:solve` |
-| Tests | 350+ unit and property tests | `npm test` |
+| Tests | 620+ unit and property tests | `npm test` |
 | Catalogue | ~4,000 products in ~330 kinds | `data/catalog/report.json` |
 | Limits | 6 model calls, 20 tool calls, 25 s a turn; 40 turns/hour; $3/day | `lib/chat/loop.ts`, `lib/chat/api.ts` |
