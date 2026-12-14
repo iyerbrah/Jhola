@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatInr } from "@/components/format";
+import { cleanName, formatInr } from "@/components/format";
 import { button, INPUT, PANEL, PriceTag } from "@/components/ui";
 import { MicButton, useVoice, VoiceStatus } from "@/components/jhola/Voice";
 import { COPY } from "@/lib/copy";
@@ -32,7 +32,7 @@ export function GroupCartList({ cart }: { cart: Cart }) {
       {lines.map((l) => (
         <li key={`${l.need_id}:${l.product.id}`} className="flex justify-between gap-3 py-3">
           <span className="min-w-0">
-            <span className="block font-semibold text-ink">{l.product.name}</span>
+            <span className="block font-semibold text-ink">{cleanName(l.product)}</span>
             <span className="meta block text-sm text-ink-soft">
               {l.packs} × {l.product.brand}, {l.product.pack_label}
             </span>

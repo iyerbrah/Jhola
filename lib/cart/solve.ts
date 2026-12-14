@@ -772,6 +772,13 @@ function finalize(lines: Line[], rest: Omit<Cart, "lines" | "total">): Cart {
   return { lines, total: cartTotal(lines), ...rest };
 }
 
+/** Who a shared line is for: null when neither need is a friend's, else the names ("everyone" for the host's). */
+function forOf(a: string | null | undefined, b: string | null | undefined): string | null {
+  if (!a && !b) return null;
+  const names = [...new Set([...(a ?? "everyone").split(" & "), ...(b ?? "everyone").split(" & ")])];
+  return names.sort((x, y) => (x === "everyone" ? -1 : y === "everyone" ? 1 : 0)).join(" & ");
+}
+
 /**
  * Two needs that picked the same product share one line: packs come from the combined amount
  * (never more than the two lines had), so the total can only go down.
@@ -785,11 +792,15 @@ function mergeDuplicates(lines: Line[]): Line[] {
       continue;
     }
     same.also_for.push(l.need_id);
+    // Group carts: a line that also fills a friend's wish says so ("for everyone & Priya"), so their label survives.
+    const who = forOf(same.for, l.for);
     if (same.counted !== l.counted) {
       // An unticked suggestion that's already in the cart as a counted line: the counted line covers it.
       if (!same.counted) Object.assign(same, { ...l, also_for: [...same.also_for.filter((id) => id !== l.need_id), same.need_id] });
+      if (who) same.for = who;
       continue;
     }
+    if (who) same.for = who;
     const wanted = same.packs + l.packs;
     if (same.needed && l.needed && same.needed.unit === l.needed.unit) {
       same.needed = { amount: same.needed.amount + l.needed.amount, unit: same.needed.unit };
