@@ -66,7 +66,7 @@ export function PickSheet({ line, brief, products, onPick, onClose }: { line: Li
 }
 
 /**
- * The thank-you popup after "Looks good, I'm done": the order (already logged), then stars, a comment and a
+ * The thank-you popup after "Pack my jhola": the order (already logged), then stars, a comment and a
  * first name, shown on the public History page. A star counts the moment it's tapped; sending adds the rest.
  * Closing it any way starts a new cart.
  */

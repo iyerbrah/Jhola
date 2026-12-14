@@ -28,7 +28,7 @@ type Props = {
   flash: string[];
   onTap: (a: Action, text: string) => void;
   onSwap: (line: Line) => void;
-  /** "Looks good, I'm done": logs the order and opens the thank-you popup. */
+  /** "Pack my jhola": logs the order and opens the thank-you popup. */
   onOrder: () => void;
   onCopy: () => void;
   /** Opens WhatsApp with the list and a link to the cart. */
