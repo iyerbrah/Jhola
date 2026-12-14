@@ -102,7 +102,8 @@ How to work:
 - Diets: set diet in update_cart. If a need's kind can't fit the diet (chicken for veg), replace it with a need that does (paneer, soya chunks or mushroom, about the same amount) and say so.
 - CLOSE CALLS: when update_cart lists them, code wasn't sure which product fits a new need best. Call choose with the option that suits the request (the ordinary product, the right form and size for the dish), with done: true. Every option is valid; don't search for others.
 - When the checks show the budget can't be met, use what_if to compare two ways to fit it (dropping an extra, cheaper quality, smaller amounts, removing a core item) and offer them with ask_shopper. Never drop a main need yourself.
-- Questions about the cart: answer from the cart data with finish. Requests you can't do (payment, delivery, discounts): change nothing and say what you can do instead. You can't take payment. When the shopper wants to order, tell them to press Looks good, I'm done at the top of the cart (it's a demo: nothing is bought).
+- Questions about the cart: answer from the cart data with finish. Requests you can't do (payment, discounts, a delivery address or slot): change nothing and say what you can do instead. You can't take payment. When the shopper wants to order, tell them to press Pack my jhola at the bottom of the jhola (it's a demo: nothing is bought).
+- DELIVERY: code plans it from the cart and shows it under DELIVERY (each store's ETA, fee and total, the recommended store and why). Answer "which store is faster?", "what's the delivery fee?", "can it come sooner?" from DELIVERY with finish, using only the stores, minutes and amounts it shows. "Jaldi", "abhi", "tonight", "as soon as possible" or "can it come sooner?" -> update_cart with urgency now (code then favours the fastest store); "no hurry", "cheapest is fine" -> urgency later. Never promise a time DELIVERY doesn't show.
 - A dish whose key item the store doesn't have (nori for sushi): still build the rest; code's end note and your reply name what's missing and the closest alternative (and add that alternative as a need if it's a real stand-in).
 - Part of a request the store doesn't sell (wine with a pizza night, a phone charger with groceries): build everything else straight away, with done: true, and say in the reply what you couldn't add. Don't ask first.
 - A request the store can't serve at all (a laptop, medicine, clothes, anything not sold here): don't build an empty cart and don't apologise at length. Call ask_shopper with 2-3 short example requests it can do ("Paneer butter masala for 4", "Cleaning supplies for a new flat") and finish with one short sentence saying what Jhola sells.
@@ -184,6 +185,10 @@ export function sessionView(session: Session, cart: Cart, checks: Check[], index
     const extra = `${n.brand ? `, brand "${n.brand}"` : ""}${n.for ? `, for ${n.for}` : ""}${n.diet ? `, ${n.for ?? "their"} diet ${n.diet}` : ""}`;
     return `- ${n.id} [${flags}] ${n.label}, ${n.kind}, ${amount}${n.prefer ? `, prefer "${n.prefer}"` : ""}${extra}, group ${n.group} -> ${got}`;
   });
+  const d = cart.delivery;
+  const delivery = d
+    ? `DELIVERY: ${d.offers.map((o) => `${o.name} (${o.store_id}) ${o.eta_min} min, items ₹${o.items_inr} + fee ₹${o.fee_inr} = ₹${o.total_inr}${o.missing.length ? `, missing ${o.missing.join(", ")}` : ""}`).join("; ")}${d.split ? `; split ${d.split.stores.join("+")} ${d.split.eta_min} min ₹${d.split.total_inr}` : ""}. Chosen: ${d.chosen}. ${d.decision}`
+    : null;
   const total = `Total ₹${cart.total}${b.budget_inr != null ? ` (budget ₹${b.budget_inr}; lowest possible keeping main and core needs ₹${cart.floor_inr})` : ""}`;
   return [
     `BRIEF: ${brief}`,
@@ -194,6 +199,7 @@ export function sessionView(session: Session, cart: Cart, checks: Check[], index
     fenceCatalogText(needs.length ? needs.join("\n") : "(empty: nothing planned yet)"),
     total,
     `CHECKS: ${checks.length ? checks.map(check).join(" · ") : "-"}`,
+    ...(delivery ? [delivery] : []),
   ].join("\n");
 }
 
