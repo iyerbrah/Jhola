@@ -204,7 +204,8 @@ export function singular(w: string): string {
 
 /** Does the text name `word` as a whole word (plural allowed)? "onion" matches "Onion & Tomato Masala", not "Onionless". */
 export function namesWord(text: string, word: string): boolean {
-  const w = singular(word.toLowerCase().trim()).replace(/[^a-z0-9 ]/g, "");
+  // "coca-cola" is the words "coca cola": a hyphen is a space, so it still names "Coca-Cola".
+  const w = singular(word.toLowerCase().trim().replace(/-/g, " ")).replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
   if (!w) return false;
   return new RegExp(`(^|[^a-z0-9])${w.replace(/ /g, "[ _-]")}(e?s)?($|[^a-z0-9])`).test(text.toLowerCase().replace(/_/g, " "));
 }

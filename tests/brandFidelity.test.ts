@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { catalog, catalogIndex } from "@/lib/catalog";
 import { createMemorySearch } from "@/lib/search";
 import { brandMatches, headcount, needBrand, solve } from "@/lib/cart/solve";
+import { namesWord } from "@/lib/cart/quality";
 import type { Need, Session } from "@/lib/cart/types";
 import { fitsDiet } from "@/lib/requirements";
 import { emptySession } from "@/lib/chat/session";
@@ -53,6 +54,13 @@ describe("brands in the catalogue", () => {
     expect((await search.search({ text: "dip" }))[0].sub_category).toBe("dips_dressings");
     expect((await search.search({ text: "paper cups" }))[0].sub_category).toBe("disposable_cups_plates");
     expect((await search.search({ text: "napkins" }))[0].sub_category).toBe("tissues");
+  });
+
+  it("namesWord reads a hyphen as a space: coca-cola names Coca-Cola", () => {
+    expect(namesWord("Coca-Cola Coca-Cola", "coca-cola")).toBe(true);
+    expect(namesWord("Coca-Cola", "coca cola")).toBe(true);
+    expect(namesWord("Thums Up", "thums-up")).toBe(true);
+    expect(namesWord("Pepsi", "coca-cola")).toBe(false);
   });
 
   it("matches brands the way shoppers say them", () => {
