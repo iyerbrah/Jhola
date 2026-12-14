@@ -9,6 +9,7 @@ import { isFood } from "@/lib/schema";
 import type { Line } from "@/lib/cart/types";
 import { GroupInvite } from "../group/GroupInvite";
 import { Replay } from "../proof/Replay";
+import { HeroVideo } from "./HeroVideo";
 import { Sheet } from "../Sheet";
 import { SiteFooter } from "../SiteFooter";
 import { SiteHeader } from "../SiteHeader";
@@ -122,7 +123,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
       <p className="bg-turmeric-soft px-4 py-1 text-center text-[13px] font-semibold leading-[18px] text-turmeric-text">{COPY.demoRibbon}</p>
       <SiteHeader current="home" onHome={j.reset}>
         {!started && (
-          <div className="grid items-start gap-10 pb-8 pt-2 sm:pb-14 sm:pt-8 lg:grid-cols-[1fr_360px] lg:pb-16">
+          <div className="grid items-start gap-10 pb-8 pt-2 sm:pb-14 sm:pt-8 lg:grid-cols-[1fr_420px] lg:pb-16">
             <div>
               <h1 className="painted max-w-3xl text-[28px] leading-[32px] sm:text-[3.25rem] sm:leading-[1.02] lg:text-[4.25rem]">{COPY.heroLine}</h1>
               <p className="mt-3 max-w-xl leading-relaxed text-on-sign-soft sm:mt-5 sm:text-[1.1875rem]">{COPY.heroSub}</p>
@@ -144,7 +145,7 @@ export function Jhola({ catalogSize }: { catalogSize: number }) {
       <div className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
         {!started ? (
           // Same columns as the sign, so the box never runs under the hanging board.
-          <div className="grid gap-10 pt-6 sm:pt-10 lg:grid-cols-[1fr_360px]">
+          <div className="grid gap-10 pt-6 sm:pt-10 lg:grid-cols-[1fr_420px]">
             <div className="max-w-2xl">
               <MyUsual onOrder={j.orderUsual} />
               <h2 className="font-sign text-[22px] leading-7 text-ink">{COPY.emptyPrompt}</h2>
@@ -312,45 +313,16 @@ function MyUsual({ onOrder }: { onOrder: () => Promise<string | null> }) {
   );
 }
 
-/** The sign's rate board: what one line turns into, hung from the signboard on two strings. Desktop only. */
+/** The hero's hanging board: a silent loop of the recorded movie night (HeroVideo), on every screen size. */
 function Preview() {
-  const rows = [
-    ["Coca-Cola, 4 × 750 ml", "drinks", "₹160"],
-    ["Thums Up, 4 × 750 ml", "drinks", "₹160"],
-    ["Cheesy nacho dip", "for the chips", "₹298"],
-    ["Ice cubes, 2 kg", "keeps it cold", "₹100"],
-    ["Paper cups, 50", "for 10", "₹70"],
-  ];
   return (
-    <div className="relative z-20 hidden lg:-mb-44 lg:block">
-      <figure className="relative mt-10 rotate-[-1.5deg] rounded-md border-2 border-sign-deep bg-paper px-5 pb-5 pt-5 text-ink">
+    <div className="relative z-20 lg:-mb-44">
+      <figure className="relative rounded-md border-2 border-sign-deep bg-paper p-2 text-ink lg:mt-10 lg:rotate-[-1.5deg]">
         {/* The strings it hangs from. */}
-        <span className="absolute -top-12 left-10 h-12 w-0.5 rotate-[8deg] bg-sign-deep" aria-hidden />
-        <span className="absolute -top-12 right-10 h-12 w-0.5 rotate-[-8deg] bg-sign-deep" aria-hidden />
-        <figcaption className="text-sm text-ink-soft">One line in</figcaption>
-        <p className="mt-0.5 text-xl font-bold leading-tight">kal raat 10 log aa rahe hain movie night ke liye, 2000 tak, jaldi chahiye</p>
-        <p className="mt-3 rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-2.5 py-1.5 text-sm text-turmeric-text">
-          <span className="font-semibold">{COPY.understood}</span> movie night for 10 tomorrow night (kal raat), up to ₹2,000
-        </p>
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {rows.map(([name, why, price]) => (
-            <li key={name} className="flex items-center justify-between gap-2 py-1.5">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-semibold">{name}</span>
-                <span className="rounded-full bg-sign-soft px-2 py-0.5 text-xs font-semibold text-sign">{why}</span>
-              </span>
-              <span className="num font-semibold">{price}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex items-end justify-between gap-3">
-          <ul className="text-sm font-semibold text-sign">
-            <li>✓ Party basics covered</li>
-            <li>✓ Under ₹2,000</li>
-            <li>✓ Gali No. 4 Store · 12 min</li>
-          </ul>
-          <span className="price-tag num text-3xl">₹1,766</span>
-        </div>
+        <span className="absolute -top-12 left-10 hidden h-12 w-0.5 rotate-[8deg] bg-sign-deep lg:block" aria-hidden />
+        <span className="absolute -top-12 right-10 hidden h-12 w-0.5 rotate-[-8deg] bg-sign-deep lg:block" aria-hidden />
+        <HeroVideo className="rounded-[4px]" />
+        <figcaption className="px-1 pb-0.5 pt-2 text-sm text-ink-soft">{COPY.heroVideoCaption}</figcaption>
       </figure>
     </div>
   );
