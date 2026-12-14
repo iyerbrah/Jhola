@@ -9,6 +9,7 @@ import type { Limiter } from "@/lib/ratelimit";
 import type { Product } from "@/lib/schema";
 import type { Session } from "@/lib/cart/types";
 import { runWish, type WishDeps } from "@/lib/group/wish";
+import { handleCreateGroup, handleGetGroup, handleUpdateGroup, handleWish, type GroupApiDeps } from "@/lib/group/api";
 import { createMemoryWindowLimiter } from "@/lib/group/limits";
 import { cleanName, dietIn, labelLines, rebaseWish, scopeWish } from "@/lib/group/merge";
 import { addNeed, needs, scripted, step, type Scripted } from "./chatHarness";
@@ -151,15 +152,16 @@ describe("runWish", () => {
   }
 
   it("keeps a member's diet off the whole cart even if the agent sets it on the brief", async () => {
+    // The agent tries the brief's diet first; if the tool refuses that (a member's message), it adds the need alone.
     const { deps, store } = wishDeps([
       step(["update_cart", { ...needs({ add: [addNeed("chips", "chips", 1, "pack", { per_person: false, group: "snacks" })], done: true }), diet: "vegan" }]),
+      chipsWish(),
     ]);
     const id = await newGroup(store);
     const r = await runWish(id, "Priya", "mere liye vegan chips", deps);
     if (!r.ok) throw new Error(r.error);
     expect(r.session.brief.diet).toBeNull();
     expect(r.session.needs.find((n) => n.id === "chips")).toMatchObject({ for: "Priya", diet: "vegan" });
-    expect(r.reply).toMatch(/Priya/);
   });
 
   it("validates the name and the wish before any model call", async () => {
@@ -254,6 +256,18 @@ describe("group merge helpers", () => {
     expect(cleanName("[From Host]").ok).toBe(false);
   });
 
+  it("puts the brief back when a member's wish changed the whole cart's diet or avoid", () => {
+    const before = makeSession([need("cola", "soft_drinks", 2, "pcs")]);
+    const after = { ...before, brief: { ...before.brief, diet: "vegan" as const, avoid: ["dairy" as const] }, needs: [...before.needs, need("chips", "chips", 1, "pack")] };
+    const s = scopeWish(before, after, "Priya", "chips for me");
+    expect(s.overridden).toBe(true);
+    expect(s.session.brief.diet).toBeNull();
+    expect(s.session.brief.avoid ?? []).toEqual([]);
+    expect(s.session.needs[1]).toMatchObject({ for: "Priya", diet: "vegan" });
+    expect(s.session.needs[0].for ?? null).toBeNull();
+    expect(s.session.members).toEqual([{ name: "Priya", diet: "vegan", avoid: ["dairy"] }]);
+  });
+
   it("keeps an existing member's name and merges members", () => {
     const before = makeSession([], {}, { members: [{ name: "Priya", diet: "vegan", avoid: [] }] });
     const after = { ...before, needs: [need("coke", "soft_drinks", 1, "pcs")] };
@@ -262,5 +276,61 @@ describe("group merge helpers", () => {
     expect(s.session.members).toEqual([{ name: "Priya", diet: "vegan", avoid: [] }]);
     const rebased = rebaseWish(makeSession([need("coke", "soft_drinks", 1, "pcs")]), s.session, s.added);
     expect(rebased.needs.map((n) => n.id)).toEqual(["coke", "coke-2"]);
+  });
+});
+
+describe("group API", () => {
+  const req = (method: string, body: unknown) => new Request("http://local/api/group", { method, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const apiDeps = (script: Scripted[] = []): GroupApiDeps => ({ ...wishDeps(script).deps, writeLimiter: open });
+
+  it("makes a link, shows it, takes a wish, and lets only the host overwrite", async () => {
+    const d = apiDeps([chipsWish()]);
+    const made = await handleCreateGroup(req("POST", { session: hostSession() }), d);
+    expect(made.status).toBe(200);
+    const { id, url, key, version } = await made.json();
+    expect(url).toBe(`/g/${id}`);
+    expect(version).toBe(1);
+    expect(typeof key).toBe("string");
+
+    const got = await (await handleGetGroup(id, d)).json();
+    expect(got).toMatchObject({ version: 1, members: [] });
+    expect(got.cart.lines.length).toBe(1);
+
+    const w = await handleWish(req("POST", { name: "Priya", text: "I'm vegan, chips only" }), id, d);
+    expect(w.status).toBe(200);
+    const wished = await w.json();
+    expect(wished).toMatchObject({ status: "done", version: 2, members: [{ name: "Priya", diet: "vegan" }] });
+    expect(typeof wished.reply).toBe("string");
+
+    // The host's edit with an old version is refused, with the latest to merge.
+    const stale = await handleUpdateGroup(req("PUT", { key, version: 1, session: hostSession() }), id, d);
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).latest.version).toBe(2);
+    // Without the key: refused.
+    expect((await handleUpdateGroup(req("PUT", { key: "wrong", version: 2, session: hostSession() }), id, d)).status).toBe(403);
+    // With it: saved, and Priya stays listed.
+    const ok = await handleUpdateGroup(req("PUT", { key, version: 2, session: hostSession() }), id, d);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ version: 3, members: [{ name: "Priya" }] });
+  });
+
+  it("rejects bad bodies", async () => {
+    const d = apiDeps();
+    expect((await handleCreateGroup(req("POST", "not json"), d)).status).toBe(400);
+    expect((await handleCreateGroup(req("POST", { session: { brief: 1 } }), d)).status).toBe(400);
+    expect((await handleCreateGroup(req("POST", "x".repeat(100_000)), d)).status).toBe(413);
+    const { id } = await (await handleCreateGroup(req("POST", { session: hostSession() }), d)).json();
+    expect((await handleWish(req("POST", { name: "Priya" }), id, d)).status).toBe(400);
+    expect((await handleWish(req("POST", { name: "Priya", text: "z".repeat(5000) }), id, d)).status).toBe(413);
+    expect((await handleWish(req("POST", { name: "", text: "chips" }), id, d)).status).toBe(400);
+    expect((await handleGetGroup("bad", d)).status).toBe(404);
+  });
+
+  it("answers 429 with Retry-After when a friend is over the limit", async () => {
+    const d = { ...apiDeps(), memberLimiter: { check: async () => ({ ok: false as const, retryAfter: 120, scope: "ip" as const }) } };
+    const { id } = await (await handleCreateGroup(req("POST", { session: hostSession() }), d)).json();
+    const res = await handleWish(req("POST", { name: "Priya", text: "chips" }), id, d);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("120");
   });
 });
