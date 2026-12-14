@@ -143,6 +143,5 @@ export async function handleWish(req: Request, id: string, deps: GroupApiDeps = 
   if (!body.success) return json({ error: "Send your name and your wish." }, 400);
   const r = await runWish(id, body.data.name, body.data.text, deps, { ip: clientIp(req), signal: req.signal });
   if (!r.ok) return json({ error: r.error, retry_after: r.retry_after }, r.status, r.retry_after ? { "Retry-After": String(r.retry_after) } : {});
-  const { ok: _ok, ...rest } = r;
-  return json(rest, 200);
+  return json({ status: r.status, reply: r.reply, question: r.question, session: r.session, cart: r.cart, checks: r.checks, members: r.members, version: r.version }, 200);
 }
