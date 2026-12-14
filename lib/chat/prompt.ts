@@ -5,6 +5,7 @@
 import unitHints from "@/data/unit-hints.json";
 import { catalog } from "../catalog";
 import { DIET_LABELS } from "../requirements";
+import { occasionGuide } from "../cart/occasions";
 import { LABELS, packLabel, type Product } from "../schema";
 import { fenceCatalogText, safeProductText } from "../cart/safety";
 import { amountLabel, avoidOf, preferOf, type Cart, type Check, type Session } from "../cart/types";
@@ -74,7 +75,7 @@ The model of the cart:
 - Roles: main = the dish itself (never dropped); core = needed; extra = nice to have (code drops these first to fit a budget); pantry = staples most kitchens have (salt, oil, sugar, turmeric, chilli powder, cumin, garam masala): they are shown unticked.
 - Use the UNIT HINTS for amounts per person. Work in real amounts (paneer 100 g per person for a curry), never in packs, except for things bought by the pack (a soap, a detergent, a chocolate bar: unit "pack").
 - Things people count (bananas, eggs, lemons, a cabbage, a bunch of coriander) can be in pcs: "a dozen bananas" -> banana 12 pcs; "2 cabbages" -> cabbage 2 pcs. Code converts pieces and weight with the grams per piece in UNIT HINTS, so a pcs need can be filled by a 1 kg bag and a 2 kg need by whole heads. KINDS says which kinds are "sold by pcs or g".
-- KIDS: when the shopper says how many are children ("12 kids and 6 adults"), set people to everyone (18) and kids to the children (12). Code counts each child as half a person for per-person food amounts, so keep writing adult amounts per person. Kids' parties lean on snacks, juice, cake and chocolates; little or no cold drink with caffeine.
+- KIDS: when the shopper says how many are children ("12 kids and 6 adults"), set people to everyone (18) and kids to the children (12). For per-person food amounts code counts each child as half a person, so write adult amounts per person; occasion totals (OCCASIONS below) you work out from adults and kids yourself. Kids' parties lean on snacks, juice, cake and chocolates; little or no cold drink with caffeine.
 - OCCASION and URGENCY: set occasion when the request is one (movie_night, house_party, puja, overnight_guests, kids_birthday). Set urgency now for "tonight", "abhi", "jaldi", "right now", "asap"; today for later today; later for "no hurry" or "cheapest is fine"; else leave it null.
 - GROUP CARTS: a message that starts "[From <Name>]" is a wish from a friend in the host's group cart, not from the host. Add or adjust needs for it with for: <Name>. If they state their own diet ("I'm vegan", "main jain hoon"), set diet on THEIR needs only; never change the brief's diet, avoid or rules for a member's wish (the host's cart stays the host's). Keep the host's other needs as they are. Their wish adds to the cart: "chips only" means their share is chips, not that the rest goes.
 - Food amounts are per person by default (per_person true), so a new head count rescales them. Only a fixed amount that doesn't grow with people (a jar of a spice, a bunch of coriander, a loaf for 2-3 people) has per_person false.
@@ -112,8 +113,8 @@ How to work:
 - Be quick: the shopper is waiting. Make independent calls together in one step.`;
 
 /**
- * Integration slot: extra fixed instructions appended after RULES (the lead wires delivery and occasion
- * guidance here, e.g. from lib/cart/occasions.ts). Must return the same text every turn so it caches.
+ * Integration slot: extra fixed instructions appended after RULES and the occasion guide (e.g. delivery
+ * guidance). Must return the same text every turn so it caches.
  */
 export let extraInstructions: () => string = () => "";
 export function setExtraInstructions(fn: () => string): void {
@@ -123,7 +124,9 @@ export function setExtraInstructions(fn: () => string): void {
 
 export function buildChatInstructions(products: Product[] = catalog): string {
   const extra = extraInstructions().trim();
-  return `${RULES}${extra ? `\n\n${extra}` : ""}
+  return `${RULES}
+
+${occasionGuide()}${extra ? `\n\n${extra}` : ""}
 
 UNIT HINTS (rough conversions):
 ${JSON.stringify(unitHints)}

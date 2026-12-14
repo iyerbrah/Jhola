@@ -20,6 +20,7 @@ import { blockedBy, blockedForNeed, picksOf, solve } from "../cart/solve";
 import { avoidOf, NeedSchema, OCCASIONS, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, URGENCIES, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
 import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
+import { checksFor, finishCart, occasionTopUp } from "./pipeline";
 
 /** Words a sentence uses to say it changed the cart. */
 const CLAIMS_CHANGE =
@@ -298,8 +299,8 @@ const fail = (output: string, notable = false): ToolResult => ({ ok: false, outp
 
 /** Rebuilds the cart from the session, re-checks it, and tells the shopper's screen. */
 export function resolve(state: ChatState, ctx: ChatCtx): void {
-  state.cart = solve(state.session, ctx);
-  state.checks = review(state.session, state.cart, ctx.index);
+  state.cart = finishCart(state.session, solve(state.session, ctx), ctx.products);
+  state.checks = checksFor(state.session, state.cart, ctx.index);
   state.session = { ...state.session, picks: picksOf(state.cart) };
   state.emit?.({ type: "cart", cart: state.cart, checks: state.checks });
 }
@@ -565,6 +566,8 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
     case "update_cart": {
       const a = parsed.data as z.infer<typeof ARGS.update_cart>;
       const notes: string[] = [];
+      /** What code added on its own, for the model to know (not problems). */
+      const added: string[] = [];
       let notable = false;
       const peopleBefore = state.session.brief.people;
       // The brief first, so the shopper sees what was understood before the cart.
@@ -597,6 +600,18 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
         state.session = { ...state.session, needs: next, pins: state.session.pins.filter((p) => ids.has(p.need_id) && samePin(p.need_id)), choices };
         state.emit?.({ type: "needs", needs: next });
       }
+      // A first build for an occasion gets what the occasion can't do without (ice, cups, a second drink),
+      // straight away, so the cart is complete without another model call.
+      const firstBuild = (state.start?.needIds?.length ?? 0) === 0;
+      if (firstBuild && state.session.brief.occasion && state.session.needs.length) {
+        const trial = solve(state.session, ctx);
+        const top = occasionTopUp(state.session, trial, ctx.kinds).slice(0, Math.max(0, MAX_NEEDS - state.session.needs.length));
+        if (top.length) {
+          state.session = { ...state.session, needs: [...state.session.needs, ...top] };
+          state.emit?.({ type: "needs", needs: state.session.needs });
+          added.push(`Code added what a ${(state.session.brief.occasion ?? "").replace(/_/g, " ")} needs and the plan left out: ${top.map((n) => n.label).join(", ")}. Keep them unless the shopper says otherwise.`);
+        }
+      }
       // Every shopping-list line must have become a need: a planned item is never silently left out.
       if (a.shopping_list) {
         for (const line of planCoverage(a.shopping_list, state.session.needs, (k) => kindWords(k, ctx))) notes.push(`shopping list line "${line}" has no need: add a need for it, or take it off shopping_list`);
@@ -610,7 +625,7 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
           checks.push(`people is now ${state.session.brief.people}, but no ticked food need is per_person, so no amount changed: update amounts (send the food needs again with per_person true, or with amounts for ${state.session.brief.people})`);
         }
       }
-      const result = changed(state, ctx, notes.length ? "Applied what was valid." : "Cart updated.");
+      const result = changed(state, ctx, [notes.length ? "Applied what was valid." : "Cart updated.", ...added].join("\n"));
       const extra = [budgetUse(state), closeCalls(state, ctx)].filter(Boolean).join("\n");
       const output = extra ? `${result.output}\n${extra}` : result.output;
       if (!notes.length && !checks.length) return { ...result, output };

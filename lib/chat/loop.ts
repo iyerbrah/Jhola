@@ -12,7 +12,6 @@
  *   for the shopper to confirm.
  * - Limits keep a confused model from running up time or cost. A turn that hits one changes nothing.
  */
-import { missedFor } from "../cart/missed";
 import { randomUUID } from "node:crypto";
 import type { Product } from "../schema";
 import type { CatalogIndex } from "../catalog";
@@ -21,13 +20,14 @@ import { LlmError, type LlmUsage } from "../llm";
 import type { CatalogSearch } from "../search";
 import { diffCarts, isEmptyDiff, type CartDiff } from "../cart/diff";
 import { endNote } from "../cart/notes";
-import { review } from "../cart/review";
 import { picksOf, solve } from "../cart/solve";
 import type { Brief, Cart, Check, Session } from "../cart/types";
 import { planEffort, type ChatInputItem, type ChatModel, type ModelStep, type ToolCall } from "./model";
 import { detectLang, inLang, type Lang } from "../lang";
 import { budgetEdit, cheaperQuality, type BudgetEdit } from "./budget";
 import { chatInstructions, turnMessage } from "./prompt";
+import { checksFor, finishCart } from "./pipeline";
+import { budgetReply, codeReply, type BudgetReplyKind } from "./replies";
 import { amountsIn, EDIT_TOOLS, LOOK_TOOLS, runTool, statusFor, type ChatEvent, type ChatState } from "./tools";
 
 export const CHAT_LIMITS = {
@@ -128,9 +128,8 @@ const GAVE_UP: Record<Exclude<StopReason, "finished">, Record<Lang, string>> = {
 
 /** Solves a session as the shopper has it now. */
 export function solveSession(session: Session, ctx: { products: Product[]; index: CatalogIndex }): Solved {
-  const solved = solve(session, ctx);
-  const cart = { ...solved, missed: missedFor(session, solved, ctx.products) };
-  return { session: { ...session, picks: picksOf(cart) }, cart, checks: review(session, cart, ctx.index) };
+  const cart = finishCart(session, solve(session, ctx), ctx.products);
+  return { session: { ...session, picks: picksOf(cart) }, cart, checks: checksFor(session, cart, ctx.index) };
 }
 
 /**
@@ -166,35 +165,6 @@ export function briefMoved(a: Brief, b: Brief): boolean {
   return key(a) !== key(b);
 }
 
-function shortDiff(d: CartDiff, lang: Lang = "en"): string {
-  const added = { en: "added", hinglish: "add kiya", hi: "जोड़ा" }[lang];
-  const removed = { en: "removed", hinglish: "hataya", hi: "हटाया" }[lang];
-  const parts = [
-    ...d.added.map((r) => (lang === "en" ? `${added} ${r.name}` : `${r.name} ${added}`)),
-    ...d.removed.map((r) => (lang === "en" ? `${removed} ${r.name}` : `${r.name} ${removed}`)),
-    ...d.swapped.map((s) => `${s.from.name} → ${s.to.name}`),
-    ...d.packs.map((p) => `${p.name} ${p.from} → ${p.to}`),
-  ];
-  const more = (n: number) => inLang(lang, { en: `and ${n} more`, hinglish: `aur ${n} aur`, hi: `और ${n} और` });
-  return parts.length > 3 ? `${parts.slice(0, 3).join(", ")} ${more(parts.length - 3)}` : parts.join(", ");
-}
-
-/** The reply when code ends the turn: what's now true, from the cart itself. */
-export function codeReply(first: boolean, before: Cart, after: Cart, d: CartDiff, lang: Lang = "en"): string {
-  const n = after.lines.filter((l) => l.counted).length;
-  const T = after.total;
-  if (first || !before.lines.length)
-    return inLang(lang, { en: `Your cart is ready: ${n} item${n === 1 ? "" : "s"} for ₹${T}.`, hinglish: `Aapka cart ready hai: ${n} item${n === 1 ? "" : "s"}, ₹${T}.`, hi: `आपका कार्ट तैयार है: ${n} चीज़ें, ₹${T}।` });
-  if (isEmptyDiff(d))
-    return inLang(lang, {
-      en: `Done: your preferences are updated, and the cart already fits them (₹${T}).`,
-      hinglish: `Ho gaya: aapki pasand update kar di, aur cart pehle se usme fit hai (₹${T}).`,
-      hi: `हो गया: आपकी पसंद अपडेट कर दी, और कार्ट पहले से उसके हिसाब से है (₹${T})।`,
-    });
-  const done = inLang(lang, { en: "Done", hinglish: "Ho gaya", hi: "हो गया" });
-  return `${done}: ${shortDiff(d, lang)}. ₹${before.total} → ₹${T}.`;
-}
-
 /**
  * A message that only changes the budget, carried out by code with no model call: the budget is set (or the
  * quality goes one step down for "cheaper") and the solver re-picks. "Cheaper" lets go of earlier picks and
@@ -215,31 +185,10 @@ export function applyBudgetEdit(edit: BudgetEdit, session: Session, before: Cart
   const { total, floor_inr: F } = solved.cart;
   const b = brief.budget_inr;
   const A = before.total;
-  let reply: string;
-  if (b != null && total > b) {
-    reply = inLang(lang, {
-      en: `₹${b} can't cover this cart without removing something it needs: the lowest is ₹${F}. I've made it as cheap as I can: ₹${A} → ₹${total}.`,
-      hinglish: `₹${b} mein ye cart bina kuch zaroori hataye nahi ho sakta: sabse kam (lowest) ₹${F} hai. Jitna sasta ho sakta tha kar diya: ₹${A} → ₹${total}.`,
-      hi: `₹${b} में ये कार्ट ज़रूरी चीज़ें हटाए बिना नहीं बन सकता: सबसे कम ₹${F} है। जितना सस्ता हो सकता था कर दिया: ₹${A} → ₹${total}।`,
-    });
-  } else if (edit.kind === "budget") {
-    reply =
-      total === A
-        ? inLang(lang, {
-            en: `Done: your budget is ₹${b}, and the cart already fits it (₹${total}).`,
-            hinglish: `Ho gaya: budget ₹${b} hai, aur cart pehle se usme fit hai (₹${total}).`,
-            hi: `हो गया: बजट ₹${b} है, और कार्ट पहले से उसमें है (₹${total})।`,
-          })
-        : inLang(lang, { en: `Done: kept it within ₹${b}. ₹${A} → ₹${total}.`, hinglish: `Ho gaya: ₹${b} ke andar rakha. ₹${A} → ₹${total}.`, hi: `हो गया: ₹${b} के अंदर रखा। ₹${A} → ₹${total}।` });
-  } else if (total < A) {
-    reply = inLang(lang, { en: `Done: switched to cheaper picks. ₹${A} → ₹${total}.`, hinglish: `Ho gaya: saste options le liye. ₹${A} → ₹${total}.`, hi: `हो गया: सस्ते विकल्प चुन लिए। ₹${A} → ₹${total}।` });
-  } else {
-    reply = inLang(lang, {
-      en: `This is already about as cheap as this cart gets (₹${total}; the lowest is ₹${F}). Remove an item to go lower.`,
-      hinglish: `Ye cart pehle se lagbhag sabse sasta hai (₹${total}; lowest ₹${F}). Aur kam karna ho to koi item hata dijiye.`,
-      hi: `ये कार्ट पहले से लगभग सबसे सस्ता है (₹${total}; सबसे कम ₹${F})। और कम करना हो तो कोई चीज़ हटा दीजिए।`,
-    });
-  }
+  const v = { b, A, total, F };
+  const kind: BudgetReplyKind =
+    b != null && total > b ? "over" : edit.kind === "budget" ? (total === A ? "fits" : "kept") : total < A ? "cheaper" : "floor";
+  const reply = budgetReply(kind, v, lang);
   return { solved, reply };
 }
 
