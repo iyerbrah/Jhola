@@ -16,12 +16,12 @@ import { describeDiff, diffCarts, isEmptyDiff } from "../cart/diff";
 import { namesWord, preferScore, qualityScore } from "../cart/quality";
 import { planAmountMismatches, planCoverage, review } from "../cart/review";
 import { fenceCatalogText, safeProductText } from "../cart/safety";
-import { blockedBy, blockedForNeed, picksOf, solve } from "../cart/solve";
+import { blockedBy, blockedForNeed, DEFAULT_PEOPLE, picksOf, solve } from "../cart/solve";
 import { avoidOf, NeedSchema, OCCASIONS, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, URGENCIES, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
 import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
 import { checksFor, finishCart, occasionTopUp } from "./pipeline";
-import { detectOccasion } from "../cart/occasions";
+import { capToServings, detectOccasion } from "../cart/occasions";
 import { fixWhen, whenIn } from "../lang";
 
 /** Words a sentence uses to say it changed the cart. */
@@ -624,6 +624,10 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
       // straight away, so the cart is complete without another model call.
       const firstBuild = (state.start?.needIds?.length ?? 0) === 0;
       if (firstBuild && state.session.brief.occasion && state.session.needs.length) {
+        const b = state.session.brief;
+        const people = b.people ?? DEFAULT_PEOPLE;
+        const kids = Math.min(people, b.kids ?? 0);
+        state.session = { ...state.session, needs: capToServings(b.occasion!, state.session.needs, people - kids, kids) };
         const trial = solve(state.session, ctx);
         const top = occasionTopUp(state.session, trial, ctx.kinds).slice(0, Math.max(0, MAX_NEEDS - state.session.needs.length));
         if (top.length) {
