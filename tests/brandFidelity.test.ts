@@ -207,4 +207,15 @@ describe("the agent swaps brands (scripted model)", () => {
     expect(t1.session.brief.occasion).toBe("kids_birthday");
     expect(t1.session.brief.urgency).toBe("now");
   });
+
+  it("a first movie-night build gets the essentials the plan left out, with a delivery plan, in one model call", async () => {
+    const chips = addNeed("chips", "chips", 60, "g", { label: "Chips", per_person: true, group: "snacks" });
+    const { turn, model } = setup([step(["update_cart", brief({ summary: "Movie night for 6", people: 6, occasion: "movie_night", needs: [chips], done: true })])], real);
+    const r = await turn("movie night for 6");
+    expect(model.sent).toHaveLength(1);
+    const kinds = r.cart.lines.map((l) => l.product.sub_category);
+    expect(kinds).toEqual(expect.arrayContaining(["chips", "ice", "disposable_cups_plates", "tissues", "soft_drink"]));
+    expect(r.cart.delivery?.offers.length).toBeGreaterThan(0);
+    expect(r.checks.find((c) => c.id === "occasion")?.status).toBe("pass");
+  });
 });
