@@ -50,7 +50,8 @@ describe("conversation reducer", () => {
     expect(s.live).toBeNull();
     expect(isBusy(s)).toBe(false);
     expect(s.now.cart.lines).toHaveLength(1);
-    expect(s.flash).toEqual([s.now.cart.lines[0].product.id]);
+    // A first cart tags nothing: every line is new.
+    expect(s.changed).toEqual([]);
   });
 
   it("Undo puts back the snapshot the newest change replaced, only while nothing has changed since", () => {
@@ -70,6 +71,17 @@ describe("conversation reducer", () => {
     // Undoing a turn that isn't the newest change does nothing.
     const s3 = reduce(s, { type: "tap", id: 3, text: "6 people", result: r2 });
     expect(reduce(s3, { type: "undo", id: 1 })).toBe(s3);
+  });
+
+  it("an edit tags the lines it changed until the next change; Undo clears the tags", () => {
+    const first = done(pasta);
+    let s = chat(initialConversation(), 1, "pasta night", first);
+    const six = { ...first.session, brief: { ...first.session.brief, people: 6 } };
+    const r2 = solved(six, solved(first.session));
+    s = reduce(s, { type: "tap", id: 2, text: "6 people", result: r2 });
+    expect(r2.diff.packs).toHaveLength(1);
+    expect(s.changed).toEqual([r2.diff.packs[0].product_id]);
+    expect(reduce(s, { type: "undo", id: 2 }).changed).toEqual([]);
   });
 
   it("a turn that changed nothing isn't an Undo step", () => {

@@ -2,6 +2,7 @@
  * The end note under each reply: what Jhola couldn't find, what it swapped, what it guessed.
  * Written by code from the cart itself, so it is always complete and always true.
  */
+import { DIET_LABELS, type Diet } from "../requirements";
 import { amountLabel, type Cart, type Session } from "./types";
 
 /** One rupee format everywhere: ₹1,940. */
@@ -35,6 +36,11 @@ export function endNote(session: Session, cart: Cart): string[] {
   const ruled = cart.skipped.filter((s) => s.reason === "rule");
   for (const s of have) notes.push(`Skipped ${s.label.toLowerCase()}, since you have it.`);
   if (ruled.length) notes.push(`Left out ${list(ruled.map((s) => `${s.label.toLowerCase()} (${s.rule})`))}.`);
+  // Grouped by diet: "Left out ginger and garlic: nothing of the kind is Jain."
+  for (const diet of new Set(cart.skipped.filter((s) => s.reason === "diet").map((s) => s.rule))) {
+    const left = cart.skipped.filter((s) => s.reason === "diet" && s.rule === diet).map((s) => s.label.toLowerCase());
+    notes.push(`Left out ${list(left)}: nothing of the kind here is ${DIET_LABELS[diet as Diet] ?? diet}.`);
+  }
   if (cart.dropped.length && brief.budget_inr != null) {
     notes.push(`Left out ${list(cart.dropped.map((d) => d.label.toLowerCase()))} to stay within ${inr(brief.budget_inr)}.`);
   }
@@ -57,4 +63,22 @@ export function endNote(session: Session, cart: Cart): string[] {
 function list(xs: string[]): string {
   if (xs.length <= 1) return xs.join("");
   return `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
+}
+
+/** Things this store never sells, by the words shoppers use for them: alcohol and tobacco. */
+const NOT_SOLD = /\b(red wine|white wine|wines?|beers?|whiske?y|vodka|rum|gin|brandy|tequila|champagne|liquor|alcohol|daa?ru|sharaa?b|cigarettes?|cigars?|beedis?|bidis?|tobacco|gutkha?|vapes?)\b/gi;
+
+/** What the shopper asked for that the store doesn't sell ("pizza night with a bottle of red wine" -> ["red wine"]). */
+export function notSoldIn(message: string): string[] {
+  return [...new Set([...message.matchAll(NOT_SOLD)].map((m) => m[1].toLowerCase()))];
+}
+
+/**
+ * The note for things the store doesn't sell: from the shopper's words (notSoldIn) and from the agent
+ * (update_cart's not_sold). Anything a counted line does carry ("ginger beer") isn't said.
+ */
+export function notSoldNote(items: string[], cart: Cart): string[] {
+  const names = cart.lines.filter((l) => l.counted).map((l) => `${l.product.brand} ${l.product.name}`.toLowerCase());
+  const left = [...new Set(items.map((x) => x.trim().toLowerCase()).filter(Boolean))].filter((x) => !names.some((n) => n.includes(x)));
+  return left.length ? [`This store doesn't sell ${list(left)}, so ${left.length === 1 ? "it isn't" : "they aren't"} in the jhola.`] : [];
 }

@@ -19,8 +19,8 @@ import { costUsd, USD_TO_INR } from "../cost";
 import { LlmError, type LlmUsage } from "../llm";
 import type { CatalogSearch } from "../search";
 import { diffCarts, isEmptyDiff, type CartDiff } from "../cart/diff";
-import { endNote } from "../cart/notes";
-import { picksOf, solve } from "../cart/solve";
+import { endNote, notSoldIn, notSoldNote } from "../cart/notes";
+import { blockedBy, picksOf, solve } from "../cart/solve";
 import type { Brief, Cart, Check, Session } from "../cart/types";
 import { planEffort, type ChatInputItem, type ChatModel, type ModelStep, type ToolCall } from "./model";
 import { detectLang, inLang, type Lang } from "../lang";
@@ -133,10 +133,14 @@ export function solveSession(session: Session, ctx: { products: Product[]; index
 }
 
 /**
- * Is this change big enough to ask first? Clearing the cart, removing most of it, an expensive swap,
- * or a much bigger total that more people doesn't explain. A first build never is.
+ * Is this change big enough to ask first? Clearing the cart, removing most of it, swapping most of it,
+ * an expensive swap, or a much bigger total that more people doesn't explain. A first build never is.
+ *
+ * `ruledOut` says which of the old products the shopper's own new diet, allergy or rule now rules out:
+ * swapping those is exactly what they asked for ("make it vegan" swaps the eggs), so they never count as
+ * a big swap. The total still does.
  */
-export function bigChange(before: Solved, after: Solved, diff: CartDiff): string | null {
+export function bigChange(before: Solved, after: Solved, diff: CartDiff, ruledOut: (productId: string) => boolean = () => false): string | null {
   const was = before.cart.lines.filter((l) => l.counted);
   if (!was.length) return null;
   const now = after.cart.lines.filter((l) => l.counted);
@@ -144,7 +148,10 @@ export function bigChange(before: Solved, after: Solved, diff: CartDiff): string
   // Removing most of the cart, not reworking it: lines that go aren't replaced by new ones.
   const gone = diff.removed.length - diff.added.length;
   if (diff.removed.length >= 3 && gone >= was.length / 2) return `it removes ${diff.removed.length} of your ${was.length} items`;
-  for (const s of diff.swapped) {
+  const swaps = diff.swapped.filter((s) => !ruledOut(s.from.product_id));
+  // Replacing most of what they picked ("swap everything for premium"): they see the list before it happens.
+  if (swaps.length >= 3 && swaps.length >= was.length / 2) return `it swaps ${swaps.length} of your ${was.length} items`;
+  for (const s of swaps) {
     const from = was.find((l) => l.product.id === s.from.product_id);
     const to = now.find((l) => l.product.id === s.to.product_id);
     if (from && to && to.line_total - from.line_total > 300) return `it swaps ${from.product.name} (₹${from.line_total}) for ${to.product.name} (₹${to.line_total})`;
@@ -256,7 +263,12 @@ export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise
     const after: Solved = { session: state.session, cart: state.cart, checks: state.checks };
     const diff = diffCarts(start.cart, after.cart);
     // A change code made because the shopper asked for exactly it (a budget) isn't asked about again.
-    const big = finished && askFirst ? bigChange(start, after, diff) : null;
+    // What the shopper's new diet, allergy or rules now rule out, that the brief they started with allowed.
+    const ruledOut = (id: string) => {
+      const p = deps.index.get(id);
+      return !!p && !blockedBy(p, start.session.brief) && !!blockedBy(p, after.session.brief);
+    };
+    const big = finished && askFirst ? bigChange(start, after, diff, ruledOut) : null;
     const status: ChatTurnResult["status"] = !finished ? "gave_up" : big ? "confirm" : "done";
     const kept = status === "done" ? after : start;
     const cost = model ? costUsd(model, usage) : null;
@@ -273,7 +285,7 @@ export async function runChatTurn(input: ChatTurnInput, deps: ChatDeps): Promise
       cart: kept.cart,
       checks: kept.checks,
       diff: status === "done" ? diff : diffCarts(start.cart, start.cart),
-      note: status === "done" ? endNote(kept.session, kept.cart) : [],
+      note: status === "done" ? [...notSoldNote([...(state.notSold ?? []), ...notSoldIn(input.message)], kept.cart), ...endNote(kept.session, kept.cart)] : [],
       pending: big ? { ...after, diff, reason: big } : null,
       meta: {
         trace_id,

@@ -45,8 +45,8 @@ export type ConversationState = {
   turns: TurnView[];
   /** Snapshots replaced by a change, oldest first: a turn's undoTo is its place here. */
   stack: Snapshot[];
-  /** Product IDs the last change added or changed, for a moment's highlight. */
-  flash: string[];
+  /** Product IDs the last edit added or changed: their lines carry a small "changed" tag until the next change. */
+  changed: string[];
 };
 
 export type ConversationAction =
@@ -62,12 +62,11 @@ export type ConversationAction =
   | { type: "tap"; id: number; text: string; result: Solved }
   | { type: "tap_error"; id: number; text: string; error: string }
   | { type: "undo"; id: number }
-  | { type: "clear_flash" }
   | { type: "reset" };
 
 export const EMPTY_CART: Cart = { lines: [], total: 0, budget_inr: null, unmet: [], dropped: [], skipped: [], floor_inr: 0 };
 export const blankSnapshot = (): Snapshot => ({ session: emptySession(), cart: EMPTY_CART, checks: [], note: [] });
-export const initialConversation = (): ConversationState => ({ now: blankSnapshot(), live: null, turns: [], stack: [], flash: [] });
+export const initialConversation = (): ConversationState => ({ now: blankSnapshot(), live: null, turns: [], stack: [], changed: [] });
 
 export const isBusy = (s: ConversationState) => s.turns.some((t) => t.kind === "chat" && t.state === "working");
 export const nextTurnId = (s: Pick<ConversationState, "turns">) => Math.max(0, ...s.turns.map((t) => t.id)) + 1;
@@ -75,11 +74,15 @@ export const nextTurnId = (s: Pick<ConversationState, "turns">) => Math.max(0, .
 const snapshotOf = (r: Pick<Solved, "session" | "cart" | "checks" | "note">): Snapshot => ({ session: r.session, cart: r.cart, checks: r.checks, note: r.note });
 const isEmpty = (d: CartDiff) => d.added.length + d.removed.length + d.swapped.length + d.packs.length === 0;
 const noDiff = (total: number): CartDiff => ({ added: [], removed: [], swapped: [], packs: [], total_before: total, total_after: total });
-const flashOf = (d: CartDiff) => [...d.added.map((a) => a.product_id), ...d.swapped.map((s) => s.to.product_id), ...d.packs.map((p) => p.product_id)];
+const changedOf = (d: CartDiff) => [...d.added.map((a) => a.product_id), ...d.swapped.map((s) => s.to.product_id), ...d.packs.map((p) => p.product_id)];
 
-/** Makes `next` current, keeping the old snapshot for Undo. Returns the state and the old one's place. */
+/**
+ * Makes `next` current, keeping the old snapshot for Undo. Returns the state and the old one's place.
+ * An edit tags the lines it changed; a first cart tags nothing (every line is new).
+ */
 function commit(s: ConversationState, next: Snapshot, diff: CartDiff | undefined): [ConversationState, number] {
-  return [{ ...s, stack: [...s.stack, s.now], now: next, flash: diff ? flashOf(diff) : s.flash }, s.stack.length];
+  const changed = !diff ? s.changed : s.now.cart.lines.length ? changedOf(diff) : [];
+  return [{ ...s, stack: [...s.stack, s.now], now: next, changed }, s.stack.length];
 }
 
 function patchChat(s: ConversationState, id: number, patch: Partial<ChatTurnView>): ConversationState {
@@ -136,10 +139,8 @@ export function conversationReducer(s: ConversationState, a: ConversationAction)
     case "undo": {
       const t = s.turns.find((x) => x.id === a.id);
       if (!t || !canUndo(s, t)) return s;
-      return { ...s, now: s.stack[t.undoTo!], stack: s.stack.slice(0, t.undoTo), turns: s.turns.map((x) => (x.id === a.id ? { ...x, undone: true } : x)) };
+      return { ...s, now: s.stack[t.undoTo!], stack: s.stack.slice(0, t.undoTo), changed: [], turns: s.turns.map((x) => (x.id === a.id ? { ...x, undone: true } : x)) };
     }
-    case "clear_flash":
-      return s.flash.length ? { ...s, flash: [] } : s;
     case "reset":
       return initialConversation();
   }

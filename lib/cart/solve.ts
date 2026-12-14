@@ -110,7 +110,7 @@ const g2ml = (u: string) => (u === "ml" ? "g" : u);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Rough grams per piece, by kind (data/unit-hints.json): a banana, a cabbage, a bunch of coriander. */
-const GRAMS_PER_PIECE: Record<string, number> = Object.fromEntries(
+export const GRAMS_PER_PIECE: Record<string, number> = Object.fromEntries(
   Object.entries(unitHints.grams_per_piece).filter((e): e is [string, number] => typeof e[1] === "number"),
 );
 
@@ -341,7 +341,7 @@ function kindProducts(need: Need, products: Product[]): Product[] {
   return products.filter((p) => matchesKind(p, need.kind));
 }
 
-type Blocked = { unmet: UnmetReason; detail: string } | { skip: string };
+type Blocked = { unmet: UnmetReason; detail: string } | { skip: string; diet?: true };
 
 function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<string, string>, choices: Record<string, string>, ctx: SolveContext): NeedPlan | Blocked {
   const kindProduct = need.per_person && (brief.kids ?? 0) > 0 ? ctx.products.find((p) => p.sub_category === need.kind) : undefined;
@@ -369,7 +369,14 @@ function plan(need: Need, brief: Brief, pins: Map<string, Pin>, picks: Record<st
     if (!all.length) return { unmet: "unknown_kind", detail: `the store has nothing that counts as ${need.kind.replace(/_/g, " ")}` };
     // The brief's diet, and a group member's own diet for their needs only: both hard.
     const fitDiet = all.filter((p) => (!brief.diet || fitsDiet(p, brief.diet)) && (!need.diet || fitsDiet(p, need.diet)));
-    if (!fitDiet.length) return { unmet: "none_fit_diet", detail: `nothing ${need.label.toLowerCase()} fits ${need.diet && all.some((p) => !brief.diet || fitsDiet(p, brief.diet)) ? need.diet : brief.diet}` };
+    if (!fitDiet.length) {
+      const diet = (need.diet && all.some((p) => !brief.diet || fitsDiet(p, brief.diet)) ? need.diet : brief.diet)!;
+      // A diet that rules out a whole kind (ginger for Jain, a paneer need in a vegan cart) is the diet working,
+      // the same as "no onions" leaving out onion: left out and named. The dish itself (main) still counts as
+      // missing, so the agent has to replace it (paneer for chicken).
+      if (need.role !== "main") return { skip: diet, diet: true };
+      return { unmet: "none_fit_diet", detail: `nothing ${need.label.toLowerCase()} fits ${diet}` };
+    }
     const noAvoided = fitDiet.filter((p) => !avoidedBy(p, brief));
     if (!noAvoided.length) return { skip: avoidLabel(avoidedBy(fitDiet[0], brief)!) };
     pool = noAvoided.filter((p) => !brief.rules.some((r) => excludedBy(p, r)));
@@ -647,7 +654,7 @@ export function solve(session: Session, ctx: SolveContext): Cart {
     }
     const pl = plan(need, brief, pins, session.picks ?? {}, session.choices ?? {}, ctx);
     if ("skip" in pl) {
-      skipped.push({ need_id: need.id, label: need.label, rule: pl.skip, reason: "rule" });
+      skipped.push({ need_id: need.id, label: need.label, rule: pl.skip, reason: pl.diet ? "diet" : "rule" });
       continue;
     }
     if ("unmet" in pl) {

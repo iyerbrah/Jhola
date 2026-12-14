@@ -92,9 +92,19 @@ describe("solve: choosing products", () => {
 
 describe("solve: diet and rules are hard", () => {
   it("never picks a product that breaks the diet", () => {
-    const cart = solve(session([need("protein", "chicken", 150, "g")], { diet: "veg" }), ctx);
+    const cart = solve(session([need("protein", "chicken", 150, "g", { role: "main" })], { diet: "veg" }), ctx);
     expect(cart.lines).toHaveLength(0);
     expect(cart.unmet[0].reason).toBe("none_fit_diet");
+  });
+
+  it("a diet that rules out a whole kind leaves a side item out and says so, like a rule; the dish itself stays missing", () => {
+    const cart = solve(session([need("paneer", "paneer", 100, "g", { role: "main" }), need("chicken", "chicken", 150, "g")], { diet: "veg" }), ctx);
+    expect(cart.unmet).toEqual([]);
+    expect(cart.skipped).toEqual([{ need_id: "chicken", label: "Chicken", rule: "veg", reason: "diet" }]);
+    expect(endNote(session([need("chicken", "chicken", 150, "g")], { diet: "veg" }), cart)).toContain("Left out chicken: nothing of the kind here is vegetarian.");
+    const main = solve(session([need("chicken", "chicken", 150, "g", { role: "main" })], { diet: "veg" }), ctx);
+    expect(main.skipped).toEqual([]);
+    expect(main.unmet[0]).toMatchObject({ need_id: "chicken", reason: "none_fit_diet" });
   });
 
   it("diets apply to food only: dishwash fits a vegan cart", () => {

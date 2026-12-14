@@ -16,7 +16,7 @@ import { describeDiff, diffCarts, isEmptyDiff } from "../cart/diff";
 import { namesWord, preferScore, qualityScore } from "../cart/quality";
 import { planAmountMismatches, planCoverage, review } from "../cart/review";
 import { fenceCatalogText, safeProductText } from "../cart/safety";
-import { blockedBy, blockedForNeed, DEFAULT_PEOPLE, picksOf, solve } from "../cart/solve";
+import { blockedBy, blockedForNeed, DEFAULT_PEOPLE, GRAMS_PER_PIECE, picksOf, solve } from "../cart/solve";
 import { avoidOf, NeedSchema, OCCASIONS, preferOf, QUALITIES, ROLES, RULE_KINDS, NEED_UNITS, URGENCIES, type Brief, type Cart, type Check, type Need, type Prefer, type Session } from "../cart/types";
 import { statedBudget } from "./budget";
 import { sessionView } from "./prompt";
@@ -72,6 +72,8 @@ export type ChatState = {
   offeredNow?: boolean;
   /** The agent was asked once this turn to fill an unused budget. */
   fillAsked?: boolean;
+  /** What the shopper asked for that the store doesn't sell, from the agent: the end note says so. */
+  notSold?: string[];
   /** At most this many needs are offered as close calls in a turn (default MAX_OFFERS). */
   maxOffers?: number;
   emit?: (e: ChatEvent) => void;
@@ -160,6 +162,11 @@ const briefProps = {
     description: "Standing preferences for the whole cart: picked wherever the store has a fitting product, never a reason to leave something out. The whole set after this turn; null leaves it.",
   },
   assumptions: { type: ["array", "null"], items: { type: "string" }, description: "What you assumed, briefly (Assumed 2 people). null leaves them." },
+  not_sold: {
+    type: ["array", "null"],
+    items: { type: "string" },
+    description: "What the shopper asked for that this store doesn't sell (red wine, a phone charger), a word or two each, so code tells them. null when there's nothing.",
+  },
   kids: { type: ["integer", "null"], description: "How many of the people are children (12 kids and 6 adults: people 18, kids 12). Code counts a child as half a person for food amounts. null leaves it." },
   occasion: nullable({ type: "string", enum: [...OCCASIONS], description: "The occasion, when the request is one of these. null leaves it." }),
   urgency: nullable({ type: "string", enum: [...URGENCIES], description: "now: tonight, abhi, jaldi, right now, asap. today: later today. later: no hurry, cheapest is fine. null leaves it." }),
@@ -275,6 +282,7 @@ const ARGS = {
       .nullable()
       .default(null),
     assumptions: z.array(z.string().trim().min(1).max(120)).max(5).nullable(),
+    not_sold: z.array(z.string().trim().min(1).max(40)).max(5).nullable().default(null),
     kids: z.number().int().min(0).max(50).nullable().default(null),
     occasion: z.enum(OCCASIONS).nullable().default(null),
     urgency: z.enum(URGENCIES).nullable().default(null),
@@ -345,6 +353,22 @@ function named(need: { label: string; kind: string }, message: string, ctx: Chat
   return [need.label, ...kindWords(need.kind, ctx)].some((w) => w.trim().length >= 3 && namesWord(message, w));
 }
 
+/**
+ * A replacement keeps the weight of what it replaces. Swapping "eggs, 3 pcs per person" for tofu, the model
+ * tends to keep the count, and a count of a food sold by weight with no weight per piece is bought as one pack
+ * per piece (6 packs of tofu). So a new need in pieces, for a food sold only by weight with no known weight per
+ * piece, that replaces exactly one need in pieces whose weight per piece is known (the same id with another
+ * kind, or a need removed in the same call), takes that weight: 3 eggs -> 165 g of tofu.
+ */
+export function keepWeight<T extends Pick<Need, "kind" | "amount" | "unit">>(a: T, replaced: Pick<Need, "kind" | "unit">[], products: Product[]): T {
+  if (a.unit !== "pcs" || GRAMS_PER_PIECE[a.kind] != null) return a;
+  const kind = products.filter((p) => p.sub_category === a.kind);
+  if (!kind.length || !kind.every((p) => isFood(p) && p.unit === "g")) return a;
+  const old = replaced.filter((n) => n.kind !== a.kind && n.unit === "pcs" && GRAMS_PER_PIECE[n.kind] != null);
+  if (old.length !== 1) return a;
+  return { ...a, amount: Math.round(a.amount * GRAMS_PER_PIECE[old[0].kind]), unit: "g" };
+}
+
 async function applyNeedChanges(needs: Need[], c: { needs: z.infer<typeof NeedAdd>[]; remove: string[] }, ctx: ChatCtx, message = ""): Promise<{ next: Need[]; problems: string[] }> {
   const problems: string[] = [];
   const replacing = new Set(c.needs.map((n) => n.id));
@@ -361,9 +385,10 @@ async function applyNeedChanges(needs: Need[], c: { needs: z.infer<typeof NeedAd
       problems.push(`need "${a.id}" not applied: ${bad}`);
       continue;
     }
-    const { suggestion, ...rest } = a;
     const i = out.findIndex((n) => n.id === a.id);
     const was = i >= 0 ? out[i] : null;
+    const removedNow = needs.filter((n) => c.remove.includes(n.id) && !replacing.has(n.id));
+    const { suggestion, ...rest } = keepWeight(a, was ? [was] : removedNow, ctx.products);
     // A group member's new wish is theirs even when the model forgets to say so.
     const member = memberOf(message);
     if (member && !rest.for && !was) rest.for = member;
@@ -585,6 +610,7 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
   switch (name as ToolName) {
     case "update_cart": {
       const a = parsed.data as z.infer<typeof ARGS.update_cart>;
+      if (a.not_sold?.length) state.notSold = [...new Set([...(state.notSold ?? []), ...a.not_sold])];
       const notes: string[] = [];
       /** What code added on its own, for the model to know (not problems). */
       const added: string[] = [];
@@ -596,7 +622,10 @@ export async function runTool(name: string, rawArgs: string, state: ChatState, c
         notes.push(`brief not changed: ${brief.error}`);
         notable ||= brief.notable;
       } else if (JSON.stringify(brief) !== JSON.stringify(state.session.brief)) {
-        state.session = { ...state.session, brief };
+        // A new quality is about every line ("premium", "cheaper brands"): earlier picks and choices let go,
+        // so the solver re-picks each one at the new level (pins stay). Otherwise it keeps what still fits.
+        const requality = brief.quality !== state.session.brief.quality && state.session.needs.length > 0;
+        state.session = { ...state.session, brief, ...(requality ? { picks: {}, choices: {} } : {}) };
         state.emit?.({ type: "brief", brief });
       }
       const before = state.session;

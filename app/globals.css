@@ -250,18 +250,6 @@ dialog::backdrop {
   animation: sheet-up 180ms ease-out;
 }
 
-/* A line Jhola just changed glows rani pink, then fades. */
-@keyframes flash {
-  from {
-    background: var(--color-rani-soft);
-    box-shadow: 0 0 0 8px var(--color-rani-soft);
-  }
-}
-.flash {
-  animation: flash 2.4s ease-out;
-  border-radius: 4px;
-}
-
 /* ---------- Packing: each new item drops into the jhola with a small bounce ---------- */
 @keyframes pack-drop {
   0% {
@@ -322,13 +310,7 @@ dialog::backdrop {
   }
   .skeleton,
   .sheet-enter,
-  .flash,
   .tag-swing {
     animation: none;
-  }
-  /* No fade, just a steady highlight while it lasts. */
-  .flash {
-    background: var(--color-rani-soft);
-    box-shadow: 0 0 0 8px var(--color-rani-soft);
   }
 }
