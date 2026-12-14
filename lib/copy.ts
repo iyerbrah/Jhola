@@ -10,7 +10,8 @@ export const COPY = {
   inputPlaceholder: "Name a dish, a list or an occasion",
   inputPlaceholderCart: "Ask for any change…",
   inputBusy: "Jhola is on it…",
-  listening: "Listening…",
+  listening: "Listening… bolo",
+  listeningHi: "सुन रहा हूँ… बोलिए",
   holdToTalk: "Hold to talk",
   heroLine: "Tell me the occasion. I'll pack the jhola.",
   heroExample: "Movie night for 10, ₹2,000, jaldi chahiye",
@@ -18,6 +19,17 @@ export const COPY = {
   groupInvite: "Send this to friends: they add their wishes, I pack one jhola.",
   groupAddPlaceholder: "What should I add for you?",
   groupYourName: "Your name",
+  speak: {
+    label: "Read replies aloud",
+    auto: "Auto",
+    on: "On",
+    off: "Off",
+    title: {
+      auto: "I read my replies aloud when you speak to me",
+      on: "I read every reply aloud",
+      off: "Replies stay quiet",
+    },
+  },
   nav: { shop: "Shop", built: "How it's built" },
 } as const;
 
