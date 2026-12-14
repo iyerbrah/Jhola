@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { changeParts } from "@/lib/chat/client";
 import type { CartDiff } from "@/lib/cart/diff";
+import { COPY } from "@/lib/copy";
+import { Composer, type Chip } from "./Composer";
 import { Feedback } from "./Feedback";
-import { MicButton, useVoice, VoiceStatus } from "./Voice";
-import { rupees, rupeesExact, secs } from "../format";
+import { useUnderTheHood } from "./HeaderControls";
+import { formatInr as rupees, rupeesExact, secs } from "../format";
 import { button, chip, PANEL } from "../ui";
 import type { ChatTurnView, TurnView } from "./useJhola";
 
@@ -13,21 +15,24 @@ type Props = {
   turns: TurnView[];
   busy: boolean;
   canUndo: (t: TurnView) => boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, spoken?: boolean) => void;
   onUndo: (id: number) => void;
   onStop: () => void;
   onConfirm: (id: number) => void;
   onDecline: (id: number) => void;
   onTrace: (t: ChatTurnView) => void;
-  chips: string[];
+  chips: (string | Chip)[];
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The cart in one line, for the button that opens it on phones (where it isn't on screen). */
   cartSummary?: { items: number; total: number };
   onOpenCart?: () => void;
+  /** Phones: the cart's peek bar, pinned with the input. */
+  peek?: ReactNode;
 };
 
 /** The conversation: each message, what Jhola understood and did, and the box to say what's next. */
-export function ChatPanel({ turns, busy, canUndo, onSend, onUndo, onStop, onConfirm, onDecline, onTrace, chips, inputRef, cartSummary, onOpenCart }: Props) {
+export function ChatPanel({ turns, busy, canUndo, onSend, onUndo, onStop, onConfirm, onDecline, onTrace, chips, inputRef, cartSummary, onOpenCart, peek }: Props) {
+  const [hood] = useUnderTheHood();
   const end = useRef<HTMLDivElement>(null);
   const last = turns.at(-1);
   useEffect(() => {
@@ -60,13 +65,13 @@ export function ChatPanel({ turns, busy, canUndo, onSend, onUndo, onStop, onConf
                       {rupees(t.diff.total_before)} → {rupees(t.diff.total_after)}
                     </span>
                   )}
-                  <span>No model call, {t.ms < 1 ? "under 1" : Math.round(t.ms)} ms</span>
+                  {hood && <span>No model call, {t.ms < 1 ? "under 1" : Math.round(t.ms)} ms</span>}
                   {t.undone ? (
-                    <span>Undone</span>
+                    <span>{COPY.undone}</span>
                   ) : (
                     canUndo(t) && (
                       <button type="button" onClick={() => onUndo(t.id)} className={button("quiet")}>
-                        Undo
+                        {COPY.undo}
                       </button>
                     )
                   )}
@@ -86,6 +91,7 @@ export function ChatPanel({ turns, busy, canUndo, onSend, onUndo, onStop, onConf
                 onTrace={() => onTrace(t)}
                 onStop={onStop}
                 busy={busy}
+                hood={hood}
               />
             </li>
           ),
@@ -95,17 +101,22 @@ export function ChatPanel({ turns, busy, canUndo, onSend, onUndo, onStop, onConf
       {filled && onOpenCart && (
         <div className="mt-5 pl-12 lg:hidden">
           <button type="button" onClick={onOpenCart} className={button("secondary", "num w-full py-2.5")}>
-            See your cart: {cartSummary.items} {cartSummary.items === 1 ? "item" : "items"}, {rupees(cartSummary.total)}
+            {COPY.seeCart(cartSummary.items, rupees(cartSummary.total))}
           </button>
         </div>
       )}
       {filled && chats === 1 && (
-        <p className="mt-5 hidden pl-12 text-ink-soft lg:block">
-          Happy with it? Press <span className="font-semibold text-ink">Looks good, I&apos;m done</span> on the cart. Nothing is bought or charged.
-        </p>
+        <p className="mt-5 hidden pl-12 text-ink-soft lg:block">{COPY.doneHint}</p>
       )}
       <div ref={end} />
-      <Composer busy={busy} onSend={onSend} chips={busy ? [] : chips} inputRef={inputRef} />
+      <Composer
+        mode="cart"
+        busy={busy}
+        onSend={(text, spoken) => onSend(text, spoken)}
+        chips={busy ? [] : chips.map((c) => (typeof c === "string" ? { label: c, text: c } : c))}
+        inputRef={inputRef}
+        peek={peek}
+      />
     </section>
   );
 }
@@ -129,6 +140,7 @@ function AgentTurn({
   onTrace,
   onStop,
   busy,
+  hood,
 }: {
   t: ChatTurnView;
   canUndo: boolean;
@@ -139,6 +151,7 @@ function AgentTurn({
   onTrace: () => void;
   onStop: () => void;
   busy: boolean;
+  hood: boolean;
 }) {
   return (
     <div className="flex gap-3">
@@ -147,7 +160,7 @@ function AgentTurn({
         {t.brief?.summary && (
           <div className="w-fit max-w-full rounded-r-md border-l-4 border-turmeric bg-turmeric-soft px-3 py-2 text-sm text-turmeric-text">
             <p>
-              <span className="font-semibold">I understood:</span> {t.brief.summary}
+              <span className="font-semibold">{COPY.understood}</span> {t.brief.summary}
             </p>
             {t.brief.assumptions.length > 0 && (
               <ul className="mt-1 space-y-0.5 text-[13px]">
@@ -165,7 +178,7 @@ function AgentTurn({
             <span>{t.progress}</span>
             {t.planned ? <span className="num">{t.planned} items planned</span> : null}
             <button type="button" onClick={onStop} className={button("quiet", "ml-1 text-sm")}>
-              Stop
+              {COPY.stop}
             </button>
           </p>
         )}
@@ -177,10 +190,10 @@ function AgentTurn({
             <DiffList d={t.pending.diff} />
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={onConfirm} className={button("primary")}>
-                Yes, make the change
+                {COPY.bigChangeYes}
               </button>
               <button type="button" onClick={onDecline} className={button("secondary")}>
-                Keep my cart
+                {COPY.keepCart}
               </button>
             </div>
           </div>
@@ -201,11 +214,11 @@ function AgentTurn({
           <div className="rounded-md border border-line bg-paper px-4 py-3">
             <DiffList d={t.diff} />
             {t.undone ? (
-              <p className="mt-2 text-sm text-ink-soft">Undone.</p>
+              <p className="mt-2 text-sm text-ink-soft">{COPY.undone}</p>
             ) : (
               canUndo && (
                 <button type="button" onClick={onUndo} className={button("secondary", "mt-2.5 px-3 py-1 text-sm")}>
-                  Undo
+                  {COPY.undo}
                 </button>
               )
             )}
@@ -222,12 +235,14 @@ function AgentTurn({
 
         {t.meta && t.state !== "working" && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <button type="button" onClick={onTrace} className={button("quiet-soft", "num flex flex-wrap gap-x-2 text-xs")}>
-              <span>{t.meta.cached ? "From the cache" : `${t.meta.model_calls === 0 ? "Answered" : "Built"} in ${secs(t.meta.latency_ms)}`}</span>
-              <span>{t.meta.model_calls + t.meta.tool_calls} steps</span>
-              <span>{rupeesExact(t.meta.cost_inr)} to run</span>
-            </button>
-            <Feedback key={t.meta.request_id} requestId={t.meta.request_id} label="Helpful?" />
+            {hood && (
+              <button type="button" onClick={onTrace} className={button("quiet-soft", "num flex flex-wrap gap-x-2 text-xs")}>
+                <span>{t.meta.cached ? "From the cache" : `${t.meta.model_calls === 0 ? "Answered" : "Built"} in ${secs(t.meta.latency_ms)}`}</span>
+                <span>{t.meta.model_calls + t.meta.tool_calls} steps</span>
+                <span>{rupeesExact(t.meta.cost_inr)} to run</span>
+              </button>
+            )}
+            <Feedback key={t.meta.request_id} requestId={t.meta.request_id} label={COPY.helpful} />
           </div>
         )}
       </div>
@@ -254,62 +269,6 @@ function DiffList({ d }: { d: CartDiff }) {
       <p className="num mt-2 border-t border-line pt-1.5 font-semibold text-ink">
         {rupees(d.total_before)} → {rupees(d.total_after)}
       </p>
-    </div>
-  );
-}
-
-function Composer({ busy, onSend, chips, inputRef }: { busy: boolean; onSend: (s: string) => void; chips: string[]; inputRef: RefObject<HTMLTextAreaElement | null> }) {
-  const [text, setText] = useState("");
-  const voice = useVoice(setText);
-  const submit = () => {
-    if (!text.trim() || busy) return;
-    voice.stop();
-    onSend(text);
-    setText("");
-  };
-  return (
-    <div className="sticky bottom-0 -mx-4 mt-6 bg-wall/95 px-4 pb-4 pt-3 backdrop-blur sm:mx-0 sm:px-0">
-      {chips.length > 0 && (
-        <div role="group" className="mb-2.5 flex flex-wrap gap-2" aria-label="Suggestions">
-          {chips.map((c) => (
-            <button key={c} type="button" onClick={() => onSend(c)} className={chip("suggest")}>
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
-      <form
-        className={`${PANEL} flex items-end gap-2 p-1.5 focus-within:border-rani`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <label htmlFor="ask" className="sr-only">
-          What should Jhola change?
-        </label>
-        <textarea
-          id="ask"
-          ref={inputRef}
-          rows={1}
-          value={text}
-          maxLength={300}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder={busy ? "Jhola is on it…" : voice.listening ? "Listening…" : "Ask for any change…"}
-          className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-lg text-ink placeholder:text-ink-soft focus:outline-none"
-        />
-        <MicButton voice={voice} text={text} disabled={busy} />
-        <button type="submit" disabled={busy || !text.trim()} className={button("primary", "shrink-0")}>
-          Send
-        </button>
-      </form>
-      <VoiceStatus voice={voice} />
     </div>
   );
 }

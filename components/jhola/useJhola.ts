@@ -14,7 +14,7 @@ import {
   type TurnView,
 } from "@/lib/chat/conversation";
 import type { Action } from "@/lib/chat/session";
-import type { Session } from "@/lib/cart/types";
+import type { Cart, Session } from "@/lib/cart/types";
 import { loadUsual, USUAL_KEY, usualFrom } from "@/lib/chat/usual";
 
 export type { ChatTurnView, Live, Snapshot, TapTurnView, TurnView } from "@/lib/chat/conversation";
@@ -25,7 +25,7 @@ const RUN = "jhola:run:v1";
 
 const newUuid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : undefined);
 
-/** What "Looks good, I'm done" hands to the thank-you popup. */
+/** What finishing the order hands to the thank-you popup. */
 export type Placed = { id: string; number: string; total: number; items: number };
 
 /**
@@ -155,7 +155,7 @@ export function useJhola() {
   }
 
   /**
-   * "Looks good, I'm done": logs the order in the background (the server solves the cart again for its own
+   * Finishing the order: logs the order in the background (the server solves the cart again for its own
    * total) and returns what the thank-you popup shows. Saving never holds up the shopper.
    */
   function order(): Placed {
@@ -197,9 +197,16 @@ export function useJhola() {
     return null;
   }
 
+  /** Group cart: friends' wishes arrived (GroupInvite polls for them). The cart takes the new session and lines. */
+  function groupUpdate(session: Session, cart: Cart) {
+    if (isBusy(current.current)) return;
+    dispatch({ type: "open", now: { ...current.current.now, session, cart } });
+  }
+
   return {
     now,
     live,
+    groupUpdate,
     turns,
     busy,
     flash,
