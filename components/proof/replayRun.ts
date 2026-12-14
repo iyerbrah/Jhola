@@ -1,16 +1,16 @@
 /**
  * One real recorded run, for the "Watch it work" replay: no model call, ever.
  *
- * Source: the final eval run of 13 Dec 2026 on openai/gpt-6-luna (evals/chat/results/latest-final.json),
- * scenario `f-lang-hinglish-dish`, which passed every check. As recorded there: the message, the seven cart
- * lines and their total (₹212), the reply, the time (6,657 ms), the model and tool calls (2 and 2) and the cost.
- * Each line's price is that product's catalogue price (data/catalog.json, the ids below); they add up to the
- * recorded total.
+ * Source: the sprint eval run of 14 Dec 2026 on openai/gpt-6-luna
+ * (evals/chat/results/2026-12-14T09-54-36-all.json), scenario `sprint-movie-night-10-2000`, which passed every
+ * check (5 of 5 planned items covered, no rule broken, inside the budget). As recorded there: the message, the
+ * ten cart lines and their total (₹1,886), the reply word for word, the time (12,022 ms), the model and tool
+ * calls (2 and 2) and the cost. Each line's price is that product's catalogue price (data/catalog.json, the ids
+ * below); they add up to the recorded total.
  *
  * Rebuilt, not recorded: the eval file doesn't keep the understanding line or the shopping list, so
  * `understood`, `plan` and each line's `why` are written from the cart in the shape the app shows them.
- * `rebuilt` says so, and the replay says it on screen. `checks` names, in words, checks the run passed (its
- * cart was ready to order: every planned item in the cart and in stock, prices from the catalogue).
+ * `rebuilt` says so, and the replay says it on screen. `checks` names, in words, checks the run passed.
  */
 
 export type ReplayLine = { product_id: string; qty: number; name: string; pack: string; price: number; why: string };
@@ -32,25 +32,28 @@ export type ReplayRun = {
 };
 
 export const REPLAY_RUN: ReplayRun = {
-  source: { file: "evals/chat/results/latest-final.json", scenario: "f-lang-hinglish-dish", ran_at: "2026-12-13T18:43:06.387Z", model: "openai/gpt-6-luna" },
-  message: "rajma chawal ka saman chahiye 4 logon ke liye",
-  understood: "Rajma chawal · 4 log",
-  plan: ["rajma", "chawal", "pyaaz", "tamatar", "adrak", "lehsun", "dhaniya"],
+  source: { file: "evals/chat/results/2026-12-14T09-54-36-all.json", scenario: "sprint-movie-night-10-2000", ran_at: "2026-12-14T09:54:36.100Z", model: "openai/gpt-6-luna" },
+  message: "movie night for 10, ₹2000",
+  understood: "Movie night · 10 log · ₹2,000",
+  plan: ["Coke", "Thums Up", "chips", "namkeen", "popcorn", "dip", "ice", "cups", "plates", "napkins"],
   lines: [
-    { product_id: "p118", qty: 1, name: "BB Royal Rajma - Kashmiri", pack: "500 g", price: 71, why: "rajma" },
-    { product_id: "p122", qty: 1, name: "BB Popular New Rice - Sona Masoori", pack: "1 kg", price: 50, why: "chawal" },
-    { product_id: "p4712", qty: 1, name: "Fresho Onion", pack: "500 g", price: 22, why: "masala" },
-    { product_id: "p682", qty: 1, name: "Fresho Tomato - Local", pack: "500 g", price: 20, why: "masala" },
-    { product_id: "p616", qty: 1, name: "Fresho Ginger", pack: "100 g", price: 18, why: "masala" },
-    { product_id: "p4725", qty: 1, name: "Fresho Garlic - Indian", pack: "100 g", price: 16, why: "masala" },
-    { product_id: "p599", qty: 1, name: "Fresho Coriander Leaves", pack: "100 g", price: 15, why: "garnish" },
+    { product_id: "p273", qty: 7, name: "Coca-Cola", pack: "750 ml", price: 40, why: "drinks" },
+    { product_id: "p275", qty: 7, name: "Thums Up", pack: "750 ml", price: 40, why: "drinks" },
+    { product_id: "p2669", qty: 10, name: "Appitas Chips - Pita", pack: "60 g", price: 30, why: "snacks" },
+    { product_id: "p952", qty: 4, name: "Tasties Origins Namkeen - Indori Mixture", pack: "150 g", price: 62, why: "snacks" },
+    { product_id: "p4592", qty: 4, name: "Act II Classic Salted Popcorn", pack: "70 g", price: 40, why: "for the movie" },
+    { product_id: "p5745", qty: 2, name: "HappyChef Cheesy Nacho Dip", pack: "180 g", price: 149, why: "for the chips" },
+    { product_id: "p5747", qty: 2, name: "Fresho Ice Cubes", pack: "1 kg", price: 50, why: "keeps it cold" },
+    { product_id: "p4898", qty: 1, name: "BB Home Paper Cups - 150 ml", pack: "50 pcs", price: 70, why: "for 10" },
+    { product_id: "p4897", qty: 1, name: "BB Home Paper Plates - 9 Inch", pack: "25 pcs", price: 90, why: "for 10" },
+    { product_id: "p4888", qty: 1, name: "Premier Paper Napkins", pack: "100 pcs", price: 60, why: "for guests" },
   ],
-  total: 212,
-  checks: ["All in stock", "Everything on the list is in the cart", "Every price from the catalogue"],
-  reply: "Aapka cart ready hai: 7 items, ₹212.",
-  ms: 6657,
+  total: 1886,
+  checks: ["Party basics covered", "Under ₹2,000", "Every price from the catalogue"],
+  reply: "Packed! 10 things for ₹1,886. Coca-Cola, Thums Up and Chips are in. Cheapest: Nukkad Depot in 35 min for ₹1,871. Or 12 min with Gali No. 4 Store for ₹150 more.",
+  ms: 12022,
   model_calls: 2,
   tool_calls: 2,
-  cost_usd: 0.00131636,
+  cost_usd: 0.00144394,
   rebuilt: ["understood", "plan", "why"],
 };

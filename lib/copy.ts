@@ -158,7 +158,7 @@ export const COPY = {
  * kids' birthday ≈ ₹2,420, veg pasta for 4 ≈ ₹460).
  */
 export const STARTERS: { kind: string; text: string }[] = [
-  { kind: "Movie night", text: "Movie night for 10 tonight, ₹2,000, jaldi chahiye" },
+  { kind: "Movie night", text: "Kal raat movie night for 10, ₹2,000, jaldi chahiye" },
   { kind: "A meal", text: "Pasta night for 4, vegetarian, around ₹500" },
   { kind: "Puja", text: "Puja at home on Sunday for 15 people, ₹1,400" },
   { kind: "Kids' party", text: "Kids' birthday: 12 kids and 6 adults, ₹2,700" },

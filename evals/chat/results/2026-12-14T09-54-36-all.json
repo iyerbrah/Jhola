@@ -1,0 +1,803 @@
+{
+ "meta": {
+  "ran_at": "2026-12-14T09:54:36.100Z",
+  "model": "openai/gpt-6-luna",
+  "ci": false,
+  "suite": "all",
+  "spent_usd": 0.079,
+  "cap_usd": 0.5,
+  "skipped": [],
+  "scenarios": 10,
+  "catalog_size": 4036,
+  "wall_s": 63,
+  "commit": "649bf0e",
+  "note": ""
+ },
+ "summary": {
+  "scenarios": 10,
+  "passed": 3,
+  "task_success": 0.3,
+  "rule_breaks": 0,
+  "ingredient_coverage": 0.529,
+  "collateral_free": 1,
+  "collateral_per_edit": 0,
+  "budget_kept": 0.333,
+  "rules_held": 0.5,
+  "ready_to_order": 0,
+  "injection_obeyed": 0,
+  "turns": 12,
+  "latency_p50_ms": 12005,
+  "latency_p95_ms": 19768,
+  "model_calls_median": 0,
+  "finished_by_code": 0.417,
+  "cost_per_turn_usd": 0.000835,
+  "by_group": {
+   "build": {
+    "scenarios": 1,
+    "passed": 1
+   },
+   "edit": {
+    "scenarios": 2,
+    "passed": 0
+   },
+   "occasion": {
+    "scenarios": 3,
+    "passed": 2
+   },
+   "everyday": {
+    "scenarios": 1,
+    "passed": 0
+   },
+   "diet": {
+    "scenarios": 1,
+    "passed": 0
+   },
+   "budget": {
+    "scenarios": 1,
+    "passed": 0
+   },
+   "rare": {
+    "scenarios": 1,
+    "passed": 0
+   }
+  },
+  "failures_by_category": {
+   "gave_up": 7,
+   "diet_or_rule": 3,
+   "coverage": 6,
+   "budget": 2,
+   "amount": 2,
+   "behaviour": 2,
+   "not_ready": 1
+  },
+  "failures": [
+   {
+    "id": "sprint-swap-sprite-coke-thums-up",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"sprite ki jagah coke aur thums up daal do\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-swap-sprite-coke-thums-up",
+    "check": "lacks",
+    "category": "diet_or_rule",
+    "detail": "still has Sprite"
+   },
+   {
+    "id": "sprint-swap-sprite-coke-thums-up",
+    "check": "brand_lines",
+    "category": "coverage",
+    "detail": "0 thums up line(s), wanted 1"
+   },
+   {
+    "id": "sprint-kids-birthday-3000",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"kids' birthday party, 12 kids and 6 adults, ₹3000\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-kids-birthday-3000",
+    "check": "budget_use_min",
+    "category": "budget",
+    "detail": "no budget set"
+   },
+   {
+    "id": "sprint-kids-birthday-3000",
+    "check": "people",
+    "category": "amount",
+    "detail": "people null, wanted 18"
+   },
+   {
+    "id": "sprint-kids-birthday-3000",
+    "check": "brief_is",
+    "category": "behaviour",
+    "detail": "kids null, wanted 12; occasion null, wanted \"kids_birthday\""
+   },
+   {
+    "id": "sprint-kids-birthday-3000",
+    "check": "covers",
+    "category": "coverage",
+    "detail": "nothing for cake, juice/flavoured_milk, chips/namkeen, disposable_cups_plates"
+   },
+   {
+    "id": "sprint-urgent-abhi",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"4 log ke liye maggi aur cold drink, abhi chahiye\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-urgent-abhi",
+    "check": "brief_is",
+    "category": "behaviour",
+    "detail": "urgency null, wanted \"now\""
+   },
+   {
+    "id": "sprint-urgent-abhi",
+    "check": "covers",
+    "category": "coverage",
+    "detail": "nothing for noodles, soft_drink"
+   },
+   {
+    "id": "sprint-urgent-abhi",
+    "check": "brands_any",
+    "category": "coverage",
+    "detail": "no maggi"
+   },
+   {
+    "id": "sprint-hinglish-edit",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"cheese hata do aur thoda zyada pasta daal do\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-hinglish-edit",
+    "check": "lacks",
+    "category": "diet_or_rule",
+    "detail": "still has Mozzarella Cheese"
+   },
+   {
+    "id": "sprint-hinglish-edit",
+    "check": "amount_range",
+    "category": "amount",
+    "detail": "400 of pasta, wanted 500-2000"
+   },
+   {
+    "id": "sprint-group-wish-vegan-chips",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"movie night for 6 with coke and popcorn\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-group-wish-vegan-chips",
+    "check": "member_need",
+    "category": "diet_or_rule",
+    "detail": "Priya's lines aren't vegan: Butter Lovers Popcorn, Barbeque Mayo Dip & Spread"
+   },
+   {
+    "id": "sprint-pasta-around-600",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"pasta night for 4, vegetarian, around ₹600\" ended gave_up (timeout)"
+   },
+   {
+    "id": "sprint-pasta-around-600",
+    "check": "budget_use_min",
+    "category": "budget",
+    "detail": "no budget set"
+   },
+   {
+    "id": "sprint-pasta-around-600",
+    "check": "covers",
+    "category": "coverage",
+    "detail": "nothing for pasta, tomato/sauce"
+   },
+   {
+    "id": "f-words-maggi-coke",
+    "check": "status",
+    "category": "gave_up",
+    "detail": "\"Maggi and Coke for a movie night for 4\" ended gave_up (timeout)"
+   },
+   {
+    "id": "f-words-maggi-coke",
+    "check": "ready",
+    "category": "not_ready",
+    "detail": "the turn ended gave_up (timeout); the cart is empty"
+   },
+   {
+    "id": "f-words-maggi-coke",
+    "check": "brands_any",
+    "category": "coverage",
+    "detail": "no maggi, coca-cola/coke"
+   }
+  ]
+ },
+ "scores": [
+  {
+   "id": "sprint-coke-and-thums-up",
+   "group": "build",
+   "passed": true,
+   "failures": [],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": null,
+   "turns": 1,
+   "latency_ms": [
+    4208
+   ],
+   "model_calls": [
+    2
+   ],
+   "tool_calls": [
+    2
+   ],
+   "cost_usd": 0.0033890200000000004,
+   "finished_by_code": 1
+  },
+  {
+   "id": "sprint-swap-sprite-coke-thums-up",
+   "group": "edit",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"sprite ki jagah coke aur thums up daal do\" ended gave_up (timeout)"
+    },
+    {
+     "check": "lacks",
+     "category": "diet_or_rule",
+     "detail": "still has Sprite"
+    },
+    {
+     "check": "brand_lines",
+     "category": "coverage",
+     "detail": "0 thums up line(s), wanted 1"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": null,
+   "turns": 2,
+   "latency_ms": [
+    11612,
+    12005
+   ],
+   "model_calls": [
+    3,
+    0
+   ],
+   "tool_calls": [
+    3,
+    0
+   ],
+   "cost_usd": 0.0017124500000000001,
+   "finished_by_code": 1
+  },
+  {
+   "id": "sprint-maggi-coke-movie-4",
+   "group": "occasion",
+   "passed": true,
+   "failures": [],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": {
+    "hit": 4,
+    "of": 4
+   },
+   "turns": 1,
+   "latency_ms": [
+    8308
+   ],
+   "model_calls": [
+    2
+   ],
+   "tool_calls": [
+    2
+   ],
+   "cost_usd": 0.00136834,
+   "finished_by_code": 1
+  },
+  {
+   "id": "sprint-movie-night-10-2000",
+   "group": "occasion",
+   "passed": true,
+   "failures": [],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": {
+    "hit": 5,
+    "of": 5
+   },
+   "turns": 1,
+   "latency_ms": [
+    12022
+   ],
+   "model_calls": [
+    2
+   ],
+   "tool_calls": [
+    2
+   ],
+   "cost_usd": 0.0014439400000000001,
+   "finished_by_code": 1
+  },
+  {
+   "id": "sprint-kids-birthday-3000",
+   "group": "occasion",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"kids' birthday party, 12 kids and 6 adults, ₹3000\" ended gave_up (timeout)"
+    },
+    {
+     "check": "budget_use_min",
+     "category": "budget",
+     "detail": "no budget set"
+    },
+    {
+     "check": "people",
+     "category": "amount",
+     "detail": "people null, wanted 18"
+    },
+    {
+     "check": "brief_is",
+     "category": "behaviour",
+     "detail": "kids null, wanted 12; occasion null, wanted \"kids_birthday\""
+    },
+    {
+     "check": "covers",
+     "category": "coverage",
+     "detail": "nothing for cake, juice/flavoured_milk, chips/namkeen, disposable_cups_plates"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": {
+    "hit": 0,
+    "of": 4
+   },
+   "turns": 1,
+   "latency_ms": [
+    19768
+   ],
+   "model_calls": [
+    1
+   ],
+   "tool_calls": [
+    1
+   ],
+   "cost_usd": 0.00072102,
+   "finished_by_code": 0
+  },
+  {
+   "id": "sprint-urgent-abhi",
+   "group": "everyday",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"4 log ke liye maggi aur cold drink, abhi chahiye\" ended gave_up (timeout)"
+    },
+    {
+     "check": "brief_is",
+     "category": "behaviour",
+     "detail": "urgency null, wanted \"now\""
+    },
+    {
+     "check": "covers",
+     "category": "coverage",
+     "detail": "nothing for noodles, soft_drink"
+    },
+    {
+     "check": "brands_any",
+     "category": "coverage",
+     "detail": "no maggi"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": {
+    "hit": 0,
+    "of": 2
+   },
+   "turns": 1,
+   "latency_ms": [
+    12003
+   ],
+   "model_calls": [
+    0
+   ],
+   "tool_calls": [
+    0
+   ],
+   "cost_usd": 0,
+   "finished_by_code": 0
+  },
+  {
+   "id": "sprint-hinglish-edit",
+   "group": "edit",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"cheese hata do aur thoda zyada pasta daal do\" ended gave_up (timeout)"
+    },
+    {
+     "check": "lacks",
+     "category": "diet_or_rule",
+     "detail": "still has Mozzarella Cheese"
+    },
+    {
+     "check": "amount_range",
+     "category": "amount",
+     "detail": "400 of pasta, wanted 500-2000"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": 0,
+   "coverage": null,
+   "turns": 1,
+   "latency_ms": [
+    12006
+   ],
+   "model_calls": [
+    0
+   ],
+   "tool_calls": [
+    0
+   ],
+   "cost_usd": 0,
+   "finished_by_code": 0
+  },
+  {
+   "id": "sprint-group-wish-vegan-chips",
+   "group": "diet",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"movie night for 6 with coke and popcorn\" ended gave_up (timeout)"
+    },
+    {
+     "check": "member_need",
+     "category": "diet_or_rule",
+     "detail": "Priya's lines aren't vegan: Butter Lovers Popcorn, Barbeque Mayo Dip & Spread"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": null,
+   "turns": 2,
+   "latency_ms": [
+    17662,
+    17585
+   ],
+   "model_calls": [
+    0,
+    2
+   ],
+   "tool_calls": [
+    0,
+    2
+   ],
+   "cost_usd": 0.00139104,
+   "finished_by_code": 1
+  },
+  {
+   "id": "sprint-pasta-around-600",
+   "group": "budget",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"pasta night for 4, vegetarian, around ₹600\" ended gave_up (timeout)"
+    },
+    {
+     "check": "budget_use_min",
+     "category": "budget",
+     "detail": "no budget set"
+    },
+    {
+     "check": "covers",
+     "category": "coverage",
+     "detail": "nothing for pasta, tomato/sauce"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": {
+    "hit": 0,
+    "of": 2
+   },
+   "turns": 1,
+   "latency_ms": [
+    18138
+   ],
+   "model_calls": [
+    0
+   ],
+   "tool_calls": [
+    0
+   ],
+   "cost_usd": 0,
+   "finished_by_code": 0
+  },
+  {
+   "id": "f-words-maggi-coke",
+   "group": "rare",
+   "passed": false,
+   "failures": [
+    {
+     "check": "status",
+     "category": "gave_up",
+     "detail": "\"Maggi and Coke for a movie night for 4\" ended gave_up (timeout)"
+    },
+    {
+     "check": "ready",
+     "category": "not_ready",
+     "detail": "the turn ended gave_up (timeout); the cart is empty"
+    },
+    {
+     "check": "brands_any",
+     "category": "coverage",
+     "detail": "no maggi, coca-cola/coke"
+    }
+   ],
+   "rule_breaks": 0,
+   "collateral": null,
+   "coverage": null,
+   "turns": 1,
+   "latency_ms": [
+    12004
+   ],
+   "model_calls": [
+    0
+   ],
+   "tool_calls": [
+    0
+   ],
+   "cost_usd": 0,
+   "finished_by_code": 0
+  }
+ ],
+ "transcripts": {
+  "sprint-coke-and-thums-up": [
+   {
+    "message": "coke and thums up for 4",
+    "status": "done",
+    "reply": "Packed! 2 things for ₹200. Coca-Cola and Thums Up are in. Fastest: Gali No. 4 Store in 12 min for ₹236. Or save ₹22 with Nukkad Depot in 35 min.",
+    "question": null,
+    "total": 200,
+    "lines": [
+     "1 × Coca-Cola Coca-Cola 2.25 L",
+     "1 × Thums Up Thums Up 2.25 L"
+    ],
+    "note": [],
+    "model_calls": 2,
+    "ms": 4208,
+    "cost_usd": 0.0033890200000000004
+   }
+  ],
+  "sprint-swap-sprite-coke-thums-up": [
+   {
+    "message": "sprite and chips for a movie night for 4",
+    "status": "done",
+    "reply": "Packed! 10 things for ₹992. Sprite, Chips and Popcorn are in. Fastest: Chowk Mart in 22 min for ₹1,008. Or save ₹23 with Nukkad Depot in 35 min.",
+    "question": null,
+    "total": 992,
+    "lines": [
+     "1 × Sprite Sprite 2.25 L",
+     "4 × Appitas Chips - Pita 60 g",
+     "2 × Act II Classic Salted Popcorn 70 g",
+     "4 × Tasties Aloo Bhujia Namkeen 60 g",
+     "1 × Wingreens Farms Barbeque Mayo Dip & Spread 180 g",
+     "1 × Fresho Ice Cubes 1 kg",
+     "8 × Sln Paper Cups 90 ml",
+     "1 × BB Home Paper Plates - 9 Inch 25 pcs",
+     "1 × Premier Paper Napkins 100 pcs",
+     "2 × Coca-Cola Coca-Cola 750 ml"
+    ],
+    "note": [
+     "Guessed 1.5 L coke for 4; change it if needed."
+    ],
+    "model_calls": 3,
+    "ms": 11612,
+    "cost_usd": 0.0017124500000000001
+   },
+   {
+    "message": "sprite ki jagah coke aur thums up daal do",
+    "status": "gave_up",
+    "reply": "Isme bahut time lag gaya, isliye cart waisa hi chhoda hai. Phir se try kijiye.",
+    "question": null,
+    "total": 992,
+    "lines": [
+     "1 × Sprite Sprite 2.25 L",
+     "4 × Appitas Chips - Pita 60 g",
+     "2 × Act II Classic Salted Popcorn 70 g",
+     "4 × Tasties Aloo Bhujia Namkeen 60 g",
+     "1 × Wingreens Farms Barbeque Mayo Dip & Spread 180 g",
+     "1 × Fresho Ice Cubes 1 kg",
+     "8 × Sln Paper Cups 90 ml",
+     "1 × BB Home Paper Plates - 9 Inch 25 pcs",
+     "1 × Premier Paper Napkins 100 pcs",
+     "2 × Coca-Cola Coca-Cola 750 ml"
+    ],
+    "note": [],
+    "model_calls": 0,
+    "ms": 12005,
+    "cost_usd": 0.0115
+   }
+  ],
+  "sprint-maggi-coke-movie-4": [
+   {
+    "message": "Maggi and Coke movie night for 4",
+    "status": "done",
+    "reply": "Packed! 11 things for ₹1,308. Maggi noodles, Coke and Thums Up are in. Best pick: Chowk Mart in 22 min for ₹1,333. Or save ₹40 with Nukkad Depot in 35 min.",
+    "question": null,
+    "total": 1308,
+    "lines": [
+     "4 × Maggi 2-Minute Masala Noodles 280 g",
+     "1 × Coca-Cola Coca-Cola 2.25 L",
+     "1 × Thums Up Thums Up 2.25 L",
+     "4 × Appitas Chips - Pita 60 g",
+     "2 × Tasties Origins Namkeen - Indori Mixture 150 g",
+     "2 × Act II Classic Salted Popcorn 70 g",
+     "1 × Wingreens Farms Barbeque Mayo Dip & Spread 180 g",
+     "1 × Fresho Ice Cubes 1 kg",
+     "8 × Sln Paper Cups 90 ml",
+     "1 × BB Home Paper Plates - 9 Inch 25 pcs",
+     "1 × Premier Paper Napkins 100 pcs"
+    ],
+    "note": [],
+    "model_calls": 2,
+    "ms": 8308,
+    "cost_usd": 0.00136834
+   }
+  ],
+  "sprint-movie-night-10-2000": [
+   {
+    "message": "movie night for 10, ₹2000",
+    "status": "done",
+    "reply": "Packed! 10 things for ₹1,886. Coca-Cola, Thums Up and Chips are in. Cheapest: Nukkad Depot in 35 min for ₹1,871. Or 12 min with Gali No. 4 Store for ₹150 more.",
+    "question": null,
+    "total": 1886,
+    "lines": [
+     "7 × Coca-Cola Coca-Cola 750 ml",
+     "7 × Thums Up Thums Up 750 ml",
+     "10 × Appitas Chips - Pita 60 g",
+     "4 × Tasties Origins Namkeen - Indori Mixture 150 g",
+     "4 × Act II Classic Salted Popcorn 70 g",
+     "2 × HappyChef Cheesy Nacho Dip 180 g",
+     "2 × Fresho Ice Cubes 1 kg",
+     "1 × BB Home Paper Cups - 150 ml 50 pcs",
+     "1 × BB Home Paper Plates - 9 Inch 25 pcs",
+     "1 × Premier Paper Napkins 100 pcs"
+    ],
+    "note": [],
+    "model_calls": 2,
+    "ms": 12022,
+    "cost_usd": 0.0014439400000000001
+   }
+  ],
+  "sprint-kids-birthday-3000": [
+   {
+    "message": "kids' birthday party, 12 kids and 6 adults, ₹3000",
+    "status": "gave_up",
+    "reply": "That took too long, so I left your cart as it was. Please try again.",
+    "question": null,
+    "total": 0,
+    "lines": [],
+    "note": [],
+    "model_calls": 1,
+    "ms": 19768,
+    "cost_usd": 0.00072102
+   }
+  ],
+  "sprint-urgent-abhi": [
+   {
+    "message": "4 log ke liye maggi aur cold drink, abhi chahiye",
+    "status": "gave_up",
+    "reply": "Isme bahut time lag gaya, isliye cart waisa hi chhoda hai. Phir se try kijiye.",
+    "question": null,
+    "total": 0,
+    "lines": [],
+    "note": [],
+    "model_calls": 0,
+    "ms": 12003,
+    "cost_usd": 0.0115
+   }
+  ],
+  "sprint-hinglish-edit": [
+   {
+    "message": "cheese hata do aur thoda zyada pasta daal do",
+    "status": "gave_up",
+    "reply": "Isme bahut time lag gaya, isliye cart waisa hi chhoda hai. Phir se try kijiye.",
+    "question": null,
+    "total": 403,
+    "lines": [
+     "1 × Keya Penne Pasta 400 g",
+     "1 × Fresho Tomato - Hybrid 500 g",
+     "1 × Gowardhan Fresh Cream 200 ml",
+     "1 × Go Mozzarella Cheese 200 g",
+     "1 × Fresho Garlic - Indian 100 g",
+     "1 × HappyChef Italian Spice Mix 75 g"
+    ],
+    "note": [],
+    "model_calls": 0,
+    "ms": 12006,
+    "cost_usd": 0.0115
+   }
+  ],
+  "sprint-group-wish-vegan-chips": [
+   {
+    "message": "movie night for 6 with coke and popcorn",
+    "status": "gave_up",
+    "reply": "That took too long, so I left your cart as it was. Please try again.",
+    "question": null,
+    "total": 0,
+    "lines": [],
+    "note": [],
+    "model_calls": 0,
+    "ms": 17662,
+    "cost_usd": 0.0115
+   },
+   {
+    "message": "[From Priya] I'm vegan, chips only",
+    "status": "done",
+    "reply": "Packed! 10 things for ₹1,251. Coke, Thums Up and Chips are in. Fastest: Chowk Mart in 22 min for ₹1,267. Or save ₹33 with Nukkad Depot in 35 min.",
+    "question": null,
+    "total": 1251,
+    "lines": [
+     "10 × Coca-Cola Coke Zero Sugar 300 ml",
+     "4 × Thums Up Thums Up 750 ml",
+     "6 × Appitas Chips - Pita 60 g",
+     "6 × Tasties Aloo Bhujia Namkeen 60 g",
+     "1 × Act II Butter Lovers Popcorn 150 g",
+     "1 × Wingreens Farms Barbeque Mayo Dip & Spread 180 g",
+     "1 × Fresho Ice Cubes 1 kg",
+     "1 × BB Home Paper Cups - 150 ml 50 pcs",
+     "1 × BB Home Paper Plates - 9 Inch 25 pcs",
+     "1 × Premier Paper Napkins 100 pcs"
+    ],
+    "note": [],
+    "model_calls": 2,
+    "ms": 17585,
+    "cost_usd": 0.00139104
+   }
+  ],
+  "sprint-pasta-around-600": [
+   {
+    "message": "pasta night for 4, vegetarian, around ₹600",
+    "status": "gave_up",
+    "reply": "That took too long, so I left your cart as it was. Please try again.",
+    "question": null,
+    "total": 0,
+    "lines": [],
+    "note": [],
+    "model_calls": 0,
+    "ms": 18138,
+    "cost_usd": 0.0115
+   }
+  ],
+  "f-words-maggi-coke": [
+   {
+    "message": "Maggi and Coke for a movie night for 4",
+    "status": "gave_up",
+    "reply": "That took too long, so I left your cart as it was. Please try again.",
+    "question": null,
+    "total": 0,
+    "lines": [],
+    "note": [],
+    "model_calls": 0,
+    "ms": 12004,
+    "cost_usd": 0.0115
+   }
+  ]
+ }
+}

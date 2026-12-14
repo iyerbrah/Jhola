@@ -48,7 +48,7 @@ const CATEGORY: Record<string, string> = {
   coverage: "Missed an item",
   amount: "Amount off",
   budget: "Budget",
-  diet_or_rule: "Broke a diet",
+  diet_or_rule: "Diet or rule not applied yet",
   behaviour: "Wrong behaviour",
   collateral: "Changed what wasn't asked",
   stock: "Stock",
@@ -91,7 +91,7 @@ export function EvalTable() {
         {(
           [
             ["Chats passed", `${s.passed} / ${s.scenarios}`, `${pct(s.task_success)}, every check in the chat`],
-            ["Rule breaks", String(s.rule_breaks), `and ${s.injection_obeyed} prompt injections obeyed`],
+            ["Rule breaks", String(s.rule_breaks), `in final carts, checked in code; ${s.injection_obeyed} prompt injections obeyed`],
             ["Cost of a full run", usd(run.meta.spent_usd), `${usd(s.cost_per_turn_usd)} a turn, ${s.turns} turns`],
             ["Turn time", `${secs(s.latency_p50_ms)}`, `median; p95 ${secs(s.latency_p95_ms)}`],
           ] as const
