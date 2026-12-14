@@ -109,7 +109,7 @@ describe("delivery", () => {
   const withD = { ...party, delivery };
 
   it("English appends the planner's decision line", () => {
-    expect(codeReply(true, empty, withD, diffCarts(null, withD), "en")).toBe(`Packed! 5 things for ₹1,320. Coke, Thums Up and Dips are in. ${delivery.decision}`);
+    expect(codeReply(true, empty, withD, diffCarts(null, withD), "en")).toBe(`Packed! 5 things. Coke, Thums Up and Dips are in. ${delivery.decision}`);
   });
 
   it("Hinglish and Hindi build their own from the offers", () => {

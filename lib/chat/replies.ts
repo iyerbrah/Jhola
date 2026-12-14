@@ -112,10 +112,12 @@ export function codeReply(first: boolean, before: Cart, after: Cart, d: CartDiff
   const end = stop(lang);
   if (first || !before.lines.length) {
     const top = highlights(after);
+    // With a delivery plan, the store's total (in the line that follows) is the one number: the cart header shows it too.
+    const priced = !after.delivery;
     const head = {
-      en: `Packed! ${n} ${n === 1 ? "thing" : "things"} for ${T}.`,
-      hinglish: `Jhola ready hai! ${n} ${n === 1 ? "cheez" : "cheezein"}, ${T}.`,
-      hi: `झोला तैयार है! ${n} ${n === 1 ? "चीज़" : "चीज़ें"}, ${T}।`,
+      en: `Packed! ${n} ${n === 1 ? "thing" : "things"}${priced ? ` for ${T}` : ""}.`,
+      hinglish: `Jhola ready hai! ${n} ${n === 1 ? "cheez" : "cheezein"}${priced ? `, ${T}` : ""}.`,
+      hi: `झोला तैयार है! ${n} ${n === 1 ? "चीज़" : "चीज़ें"}${priced ? `, ${T}` : ""}।`,
     }[lang];
     const tail = !top.length ? "" : { en: ` ${list(top, lang)} ${top.length === 1 ? "is" : "are"} in.`, hinglish: ` ${list(top, lang)} sab hai.`, hi: ` ${list(top, lang)} सब है।` }[lang];
     return withDelivery(`${head}${tail}`, after, lang);

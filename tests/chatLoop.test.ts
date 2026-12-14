@@ -17,7 +17,9 @@ describe("first turn", () => {
     const r = await turn("stuff for pasta night for 4");
     expect(r.status).toBe("done");
     expect(r.meta).toMatchObject({ model_calls: 1, finished_by: "code" });
-    expect(r.reply).toMatch(/^Packed! 5 things for ₹[\d,]+\./);
+    expect(r.reply).toMatch(/^Packed! 5 things[ .]/);
+    // With a delivery plan the store total is the one number in the reply.
+    if (r.cart.delivery) expect(r.reply).toContain(r.cart.delivery.decision);
     expect(r.cart.lines.map((l) => l.need_id)).toEqual(["pasta", "tomato", "cream", "cheese", "garlic"]);
     expect(r.session.brief.summary).toBe("Pasta night, 4 people");
     expect(r.session.picks.pasta).toBe(r.cart.lines[0].product.id);
