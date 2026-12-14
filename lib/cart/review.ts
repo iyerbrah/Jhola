@@ -12,6 +12,9 @@ import { amountInUnit, avoidLabel, containsFor, excludedBy } from "./solve";
 import type { Brief, Cart, Check, Line, Need, Session } from "./types";
 import { avoidOf, cartTotal, preferOf } from "./types";
 
+/** One rupee format everywhere: ₹1,940. */
+const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function review(session: Session, cart: Cart, index: CatalogIndex): Check[] {
@@ -46,8 +49,8 @@ export function review(session: Session, cart: Cart, index: CatalogIndex): Check
     const over = cart.total - brief.budget_inr;
     checks.push(
       over > 0
-        ? { id: "budget", status: "fail", label: `₹${over} over the ₹${brief.budget_inr} budget` }
-        : { id: "budget", status: "pass", label: `Under ₹${brief.budget_inr}` },
+        ? { id: "budget", status: "fail", label: `${inr(over)} over the ${inr(brief.budget_inr)} budget` }
+        : { id: "budget", status: "pass", label: `Under ${inr(brief.budget_inr)}` },
     );
   }
 
