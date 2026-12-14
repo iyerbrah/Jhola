@@ -122,3 +122,9 @@ export function dayTime(at: string): string {
 export function clock(at: string): string {
   return clockFmt.format(new Date(at));
 }
+
+/** A line's reason as a phrase: "drinks" reads "for drinks"; "for the chips" and "keeps it cold" stay as they are. */
+export function reasonPhrase(why: string): string {
+  const w = why.trim();
+  return /^(for|to|with|keeps?|goes|in|on|so|because)\b/i.test(w) ? w : `for ${w}`;
+}
