@@ -46,9 +46,9 @@ The full design (the tools, the solver step by step, the guards, the data layer,
 
 ## Evals, with the misses
 
-`npm run eval:chat` plays 123 scripted chats (140 turns) against the real model and scores every result in code ([evals/chatScore.ts](evals/chatScore.ts)): ready to order, coverage, amounts, budget, diet and rules on every turn, lines an edit changed that nobody asked about, honesty of the end note, injections obeyed. A chat that a provider failure decided (a refused or timed-out call) is played again, and the run records which. Latest full run, 14 Dec 2026, `openai/gpt-6-luna`, **$0.206 for the whole run**, **3.7 s median turn, 10.9 s p95**:
+`npm run eval:chat` plays 123 scripted chats (140 turns) against the real model and scores every result in code ([evals/chatScore.ts](evals/chatScore.ts)): ready to order, coverage, amounts, budget, diet and rules on every turn, lines an edit changed that nobody asked about, honesty of the end note, injections obeyed. A chat that a provider failure decided (a refused or timed-out call) is played again, and the run records which. Latest full run (run 4), 14 Dec 2026, `openai/gpt-6-luna`, **$0.206 for the whole run**, **3.7 s median turn, 10.9 s p95**:
 
-| What's tested | 14 Dec, after the fixes | 13 Dec |
+| What's tested | Run 4, after the fixes | Run 3, before |
 |---|---|---|
 | Building carts: lists, recipes, occasions, household, personal care | 37 / 38 | 37 / 38 |
 | Diets, allergies and preferences | 12 / 12 | 10 / 12 |
@@ -67,7 +67,7 @@ Every cart was ready to order (100%), every asked-for diet, allergy or rule was 
 - **Coverage:** a Bengali fish curry left out turmeric and green chilli.
 - **A stale check:** "place the order and pay" was refused correctly and pointed to the "Pack my jhola" button, but the check still looks for the button's old name. It counts as a miss until the check is updated in its own change.
 
-What changed since 13 Dec ([PR #38](https://github.com/iyerbrah/Jhola/pull/38)): a diet that rules out a side item leaves it out and names it, like any rule; a replacement keeps the weight of what it replaces ("make it vegan" had asked first about ₹720 of tofu for six eggs); swaps the shopper's own diet forces never count as a big change, while swapping most of the cart does; a quality change re-picks every line; things the store doesn't sell (wine) are named. One run is a snapshot: [/results](https://jhola.ramiyer.tech/results) charts every run with the reason for it. GPT-6 Luna was picked from a cost / quality frontier of models ([details](docs/ARCHITECTURE.md#5-evaluation)).
+What changed since run 3 ([PR #38](https://github.com/iyerbrah/Jhola/pull/38)): a diet that rules out a side item leaves it out and names it, like any rule; a replacement keeps the weight of what it replaces ("make it vegan" had asked first about ₹720 of tofu for six eggs); swaps the shopper's own diet forces never count as a big change, while swapping most of the cart does; a quality change re-picks every line; things the store doesn't sell (wine) are named. One run is a snapshot: [/results](https://jhola.ramiyer.tech/results) charts every run with the reason for it. GPT-6 Luna was picked from a cost / quality frontier of models ([details](docs/ARCHITECTURE.md#5-evaluation)).
 
 ## New this sprint
 
