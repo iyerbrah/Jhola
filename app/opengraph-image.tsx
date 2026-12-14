@@ -16,8 +16,8 @@ const RANI = "#c8195a";
 const RANI_BRIGHT = "#ec4d86";
 const INK = "#1e2a22";
 
-// The checklist every cart gets, as on the home page's board.
-const CHECKS = ["All in stock", "Under ₹600", "Vegetarian"];
+// What the movie-night jhola comes with.
+const CHECKS = ["All in stock", "Under ₹2,000", "Here in 12 min"];
 
 /** Fetch a Google Font as TTF for just the characters we draw. Returns null if offline. */
 async function googleFont(family: string, weight: number, text: string): Promise<ArrayBuffer | null> {
@@ -31,11 +31,11 @@ async function googleFont(family: string, weight: number, text: string): Promise
 }
 
 const HEADLINE = "Say what you need. Get a ready cart.";
-const SUBLINE = `An AI shopping agent: “Pasta night for 4, vegetarian, around ₹600” → a cart of groceries and household items from ${(Math.floor(report.products / 100) * 100).toLocaleString("en-IN")}+ real products. A free demo: no real orders, no payment.`;
+const SUBLINE = `“Movie night for 10, ₹2,000, jaldi” → Coke, Thums Up, chips, popcorn, dips, ice and cups, packed in seconds from ${(Math.floor(report.products / 100) * 100).toLocaleString("en-IN")}+ real products. English, Hinglish or Hindi.`;
 
 export default async function OpengraphImage() {
   const body = CHECKS.join("") + SUBLINE + "0123456789,+";
-  const [sign, sans, sansBold] = await Promise.all([googleFont("Bakbak+One", 400, "Jhola₹293" + HEADLINE), googleFont("Anek+Latin", 500, body), googleFont("Anek+Latin", 700, body)]);
+  const [sign, sans, sansBold] = await Promise.all([googleFont("Bakbak+One", 400, "Jhola₹1,768" + HEADLINE), googleFont("Anek+Latin", 500, body), googleFont("Anek+Latin", 700, body)]);
   const fonts = [
     sign && { name: "Bakbak One", data: sign, weight: 400 as const },
     sans && { name: "Anek Latin", data: sans, weight: 500 as const },
@@ -62,7 +62,7 @@ export default async function OpengraphImage() {
               borderRadius: 6,
             }}
           >
-            {money("₹293")}
+            {money("₹1,768")}
           </div>
         </div>
 
