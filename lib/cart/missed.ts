@@ -82,7 +82,11 @@ function byKind(products: Product[]): Map<string, Product[]> {
   let m = byKindCache.get(products);
   if (!m) {
     m = new Map();
-    for (const p of products) m.set(p.sub_category, [...(m.get(p.sub_category) ?? []), p]);
+    for (const p of products) {
+      const list = m.get(p.sub_category);
+      if (list) list.push(p);
+      else m.set(p.sub_category, [p]);
+    }
     byKindCache.set(products, m);
   }
   return m;
