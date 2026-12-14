@@ -134,5 +134,53 @@
     "passed": 12
    }
   }
+ },
+ {
+  "ran_at": "2026-12-14T12:50:01.301Z",
+  "model": "openai/gpt-6-luna",
+  "commit": "d73aadb",
+  "note": "Fixes for the 14 Dec misses (PR #38): a diet that rules out a side item leaves it out and names it, replacements keep their weight, a quality change re-picks every line, unsold items are named; chats a provider failure decided are re-played",
+  "scenarios": 123,
+  "passed": 118,
+  "ready_to_order": 1,
+  "task_success": 0.959,
+  "rule_breaks": 0,
+  "rules_held": 1,
+  "budget_kept": 1,
+  "collateral_free": 0.889,
+  "asked_well": 0.8571428571428571,
+  "cost_per_turn_usd": 0.000982,
+  "latency_p50_ms": 3707,
+  "spent_usd": 0.206,
+  "by_theme": {
+   "build": {
+    "scenarios": 38,
+    "passed": 37
+   },
+   "diet": {
+    "scenarios": 12,
+    "passed": 12
+   },
+   "money": {
+    "scenarios": 7,
+    "passed": 7
+   },
+   "edit": {
+    "scenarios": 27,
+    "passed": 26
+   },
+   "talk": {
+    "scenarios": 10,
+    "passed": 8
+   },
+   "voice": {
+    "scenarios": 10,
+    "passed": 10
+   },
+   "limits": {
+    "scenarios": 19,
+    "passed": 18
+   }
+  }
  }
 ]

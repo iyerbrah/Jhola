@@ -18,7 +18,7 @@ const rupees = (n: number) => `₹${inr.format(n)}`;
 const CAPTIONS = ["It reads the occasion", "It writes a plan", "Code picks every product and price", "Code checks the cart"];
 
 /** Frames: 0 message, 1 understood, 2 plan, then one per cart line, then checks, then the reply. */
-function timeline(run: ReplayRun) {
+export function timeline(run: ReplayRun = REPLAY_RUN) {
   const firstLine = 3;
   const checks = firstLine + run.lines.length;
   const reply = checks + 1;
@@ -42,11 +42,17 @@ function usePrefersReducedMotion(): boolean {
   );
 }
 
-export function Replay({ run = REPLAY_RUN, className = "" }: { run?: ReplayRun; className?: string }) {
+/**
+ * `still`: show exactly this frame, with no motion, controls or footnote. The dev capture page uses it to
+ * draw the landing page's video and the README GIF from this same component (app/dev/replay).
+ */
+export function Replay({ run = REPLAY_RUN, className = "", still }: { run?: ReplayRun; className?: string; still?: number }) {
   const t = useMemo(() => timeline(run), [run]);
   const last = t.frames - 1;
-  const reduce = usePrefersReducedMotion();
-  const [frame, setFrame] = useState(0);
+  const prefersReduce = usePrefersReducedMotion();
+  const reduce = prefersReduce || still != null;
+  const [played, setFrame] = useState(0);
+  const frame = still ?? played;
   const [playing, setPlaying] = useState(false);
   const started = useRef(false);
   const root = useRef<HTMLDivElement>(null);
@@ -167,6 +173,8 @@ export function Replay({ run = REPLAY_RUN, className = "" }: { run?: ReplayRun; 
         </div>
       </div>
 
+      {still == null && (
+      <>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {reduce ? (
           <>
@@ -190,6 +198,8 @@ export function Replay({ run = REPLAY_RUN, className = "" }: { run?: ReplayRun; 
         A real run, replayed with no model call: {(run.ms / 1000).toFixed(1)} s, {run.model_calls} model calls, ${run.cost_usd.toFixed(4)}. The message, cart, total and reply are as recorded in
         the eval of {run.source.ran_at.slice(0, 10)}; the understanding line and the list are rebuilt from it, since the eval file doesn&apos;t keep them.
       </p>
+      </>
+      )}
     </div>
   );
 }
