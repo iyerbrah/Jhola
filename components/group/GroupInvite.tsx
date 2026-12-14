@@ -35,7 +35,9 @@ function saveGroup(g: Group | null) {
  * keeps the two in step. Friends' wishes arrive by polling (every 5 s) and are handed to `onUpdate`; the
  * host's own edits are sent up, so friends always wish on the latest jhola.
  */
-export function GroupInvite({ session, cart, onUpdate }: { session: Session; cart: Cart; onUpdate: (session: Session, cart: Cart) => void }) {
+// The server solves the session itself, so the link is made from the session alone: a cart with its
+// product records runs past the request cap (a movie night for 10 was over 96 KB).
+export function GroupInvite({ session, onUpdate }: { session: Session; cart?: Cart; onUpdate: (session: Session, cart: Cart) => void }) {
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [busy, setBusy] = useState(false);
@@ -79,7 +81,7 @@ export function GroupInvite({ session, cart, onUpdate }: { session: Session; car
     setBusy(true);
     setNote(null);
     try {
-      const res = await fetch("/api/group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session, cart }) });
+      const res = await fetch("/api/group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return setNote(body.error ?? "Couldn't make a link right now. Please try again.");
       const g: Group = { id: body.id, url: body.url, key: body.key, version: body.version };
