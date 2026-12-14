@@ -10,7 +10,7 @@ const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 export const COPY = {
   // The main call to action and the composer.
-  cta: "Pack my jhola",
+  cta: "Start packing",
   ctaBusy: "Packing…",
   send: "Send",
   demoRibbon: "Demo: nothing is bought or charged",
@@ -35,7 +35,7 @@ export const COPY = {
   steps: [
     { title: "Say it your way", body: "A dish, a list, an occasion or a budget. English, Hinglish or Hindi." },
     { title: "I pack the jhola", body: "Real products in the right amounts, inside your budget and your rules. Each line says why it's there." },
-    { title: "Change anything", body: "Ask, or tap the cart. When it looks right, tap “Bas, that's all”." },
+    { title: "Change anything", body: "Ask, or tap the cart. When it looks right, tap “Pack my jhola”." },
   ],
   stepsTitle: "How it goes",
 
@@ -48,7 +48,7 @@ export const COPY = {
   helpful: "Helpful?",
   thanks: "Thanks",
   couldntSave: "Couldn't save that",
-  doneHint: "Happy with it? Tap “Bas, that's all” on the jhola.",
+  doneHint: "Happy with it? Tap “Pack my jhola”.",
   seeCart: (n: number, total: string) => `See your jhola: ${items(n)}, ${total}`,
 
   // The cart.
@@ -75,7 +75,7 @@ export const COPY = {
   outOfStock: "is out of stock, so this is the closest match",
   flagged: "This listing tries to boss shopping bots around. I ignored it and picked on price and fit.",
   preferences: "Your preferences",
-  done: "Bas, that's all",
+  done: "Pack my jhola",
   doneSub: (n: number) => items(n),
   startOverAsk: "Clear this jhola and the chat?",
   startOverYes: "Yes, start over",
@@ -91,7 +91,7 @@ export const COPY = {
   usualNote: "Same things, today's prices.",
   usualNone: "No usual saved in this browser yet.",
 
-  // After "Bas, that's all".
+  // After "Pack my jhola".
   packedTitle: "Your jhola is packed",
   packedLine: (number: string, n: number, total: string) => `Order ${number}: ${items(n)}, ${total}.`,
   rateLegend: "How did Jhola do?",
