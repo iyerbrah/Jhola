@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cleanName, formatInr } from "@/components/format";
 import { button, INPUT, PANEL, PriceTag } from "@/components/ui";
 import { MicButton, useVoice, VoiceStatus } from "@/components/jhola/Voice";
+import { payable } from "@/components/jhola/StoreCard";
 import { COPY } from "@/lib/copy";
 import { DIET_LABELS } from "@/lib/requirements";
 import type { Cart, Member, Session } from "@/lib/cart/types";
@@ -141,7 +142,7 @@ export function GroupView({ id, initial }: { id: string; initial: GroupData }) {
           <h2 className="font-sign text-xl leading-tight text-on-sign">
             {count} {count === 1 ? "thing" : "things"}
           </h2>
-          <PriceTag amount={cart.total} label="Total" size="sm" />
+          <PriceTag amount={payable(cart).total} label={payable(cart).store ? `Total at ${payable(cart).store}` : "Total"} size="sm" />
         </div>
         <GroupCartList cart={cart} />
       </article>

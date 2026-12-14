@@ -265,8 +265,8 @@ export function CartPanel({ brief, needs, plan, cart, checks, busy, planning, fl
               {budget != null && budget > 0 && (
                 <div className="flex justify-between gap-3">
                   <dt className="text-ink-soft">Your budget {rupees(budget)}</dt>
-                  <dd className={`num font-semibold ${cart.total > budget ? "text-chilli" : "text-sign"}`}>
-                    {cart.total > budget ? `${rupees(cart.total - budget)} over` : `${rupees(budget - cart.total)} left`}
+                  <dd className={`num font-semibold ${pay > budget ? "text-chilli" : "text-sign"}`}>
+                    {pay > budget ? `${rupees(pay - budget)} over` : `${rupees(budget - pay)} left`}
                   </dd>
                 </div>
               )}
