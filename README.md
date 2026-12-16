@@ -1,4 +1,4 @@
-# Jhola: an AI agent that packs your grocery cart
+# Jhola: AI Shopping Agent for Hosts
 
 Tell Jhola the occasion ("movie night for 10, ₹2,000, jaldi") by voice or text, in English, Hinglish or Hindi, and it packs one cart ready to order from 4,036 real grocery and household products.
 The model plans; a deterministic solver in code picks every product, pack and price, so every cart is in stock, within budget and true to your diet, allergies and rules.
