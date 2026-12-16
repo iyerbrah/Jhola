@@ -1,6 +1,6 @@
 /**
  * The cost / quality frontier: the same chats played on several models, one point per model and suite,
- * and the choice of model that follows from it (docs/REBUILD_SPEC.md A4, "cheapest that suffices").
+ * and the choice of model that follows from it ("cheapest that suffices").
  *
  * Points are saved in evals/frontier/<suite>/<model>.json by `npm run eval:chat -- --frontier`. The
  * production pick reads only full-suite ("final") points; the ci screen picks the development model.
@@ -54,7 +54,7 @@ export function toPoint(a: { model: string; suite: FrontierSuite; ran_at: string
   };
 }
 
-/** The pass bar of docs/REBUILD_SPEC.md A4. */
+/** The pass bar, written before the runs. */
 export const BAR = { maxGapFromBest: 0.05, minReady: 0.9, maxP95Ms: 10_000 } as const;
 
 export type Verdict = { model: string; ok: boolean; why: string[] };
